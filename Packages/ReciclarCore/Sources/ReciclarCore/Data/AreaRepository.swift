@@ -8,16 +8,18 @@ public struct CachedArea: Codable, Hashable, Sendable {
     public var syncedAt: Date
     public var accessedAt: Date
     public var locationIDs: Set<String>
+    public var mapVersions: MapVersions?
     /// Slippy-map identity. Nil for caches written before tile loading.
     public var tileZoom: Int?
     public var tileX: Int?
     public var tileY: Int?
 
-    public init(bounds: GeographicBounds, syncedAt: Date, locationIDs: Set<String>, tile: SlippyTileCoordinate? = nil) {
+    public init(bounds: GeographicBounds, syncedAt: Date, locationIDs: Set<String>, tile: SlippyTileCoordinate? = nil, mapVersions: MapVersions? = nil) {
         self.bounds = bounds
         self.syncedAt = syncedAt
         self.accessedAt = syncedAt
         self.locationIDs = locationIDs
+        self.mapVersions = mapVersions
         self.tileZoom = tile?.z
         self.tileX = tile?.x
         self.tileY = tile?.y
@@ -54,6 +56,8 @@ public actor AreaRepository {
     private var favouriteFetchedAt: [String: Date] = [:]
     /// Tile routes answer 404 until that route is available. Skip them until this instant, then try once.
     private var tilesUnavailableUntil: Date?
+    private var mapVersions: MapVersions?
+    private var mapVersionsCheckedAt: Date?
     private let byteLimit: Int
     public private(set) var revision = 0
     public private(set) var lastRefreshError: String?
@@ -131,22 +135,10 @@ public actor AreaRepository {
 
     public func refreshArea(_ bounds: GeographicBounds, now: Date, force: Bool = false) async throws {
         guard bounds.isValid, bounds.maximumDimensionKilometres <= 24.1 else { throw ReciclarAPIError.invalidResponse }
+        if !force, !needsRefresh(bounds, now: now) { return }
+        if !force, let retryAfter, now < retryAfter { throw blockedError }
         let tiles = try SlippyMapTiles.covering(bounds, zoom: tileZoom)
         let eventsStale = force || !isEventAreaFresh(bounds, now: now)
-        let tryTiles = force || tilesAreAvailable(at: now)
-        if tryTiles {
-            let staleTiles = tiles.filter { force || !isFresh($0, now: now) }
-            if staleTiles.isEmpty, !eventsStale {
-                touch(tiles, now: now)
-                touchEvents(bounds, now: now)
-                return
-            }
-        } else if isBBoxFresh(bounds, now: now), !eventsStale {
-            touchBBox(bounds, now: now)
-            touchEvents(bounds, now: now)
-            return
-        }
-        if !force, let retryAfter, now < retryAfter { throw blockedError }
         requestGeneration += 1
         let generation = requestGeneration
         #if canImport(os)
@@ -154,24 +146,19 @@ public actor AreaRepository {
         defer { signposter.endInterval("AreaFetch", interval) }
         #endif
         do {
-            if tryTiles {
-                let staleTiles = tiles.filter { force || !isFresh($0, now: now) }
+            if force || tilesAreAvailable(at: now) {
                 do {
-                    for tile in staleTiles {
-                        try await fetchTile(tile, generation: generation, now: now)
-                    }
+                    try await refreshTiles(tiles, bounds: bounds, eventsStale: eventsStale, generation: generation, now: now, force: force)
                     tilesUnavailableUntil = nil
-                    if eventsStale {
-                        do { try await fetchEvents(bounds, generation: generation, now: now) }
-                        catch ReciclarAPIError.notFound { }
-                    }
                 } catch ReciclarAPIError.notFound {
+                    try checkGeneration(generation)
                     tilesUnavailableUntil = now.addingTimeInterval(MapTilePolicy.freshness)
                     try await fetchBBox(bounds, generation: generation, now: now)
                 }
             } else {
                 try await fetchBBox(bounds, generation: generation, now: now)
             }
+            try checkGeneration(generation)
             lastRefreshError = nil
             retryAfter = nil
             backoffStep = 0
@@ -181,6 +168,57 @@ public actor AreaRepository {
             if generation == requestGeneration { noteFailure(error, now: now) }
             throw error
         }
+    }
+
+    private func refreshTiles(
+        _ tiles: [SlippyTileCoordinate], bounds: GeographicBounds, eventsStale: Bool,
+        generation: Int, now: Date, force: Bool
+    ) async throws {
+        let versions = try await refreshMapVersions(generation: generation, now: now, force: force)
+        if let versions {
+            do {
+                async let events = eventsStale ? loadEvents(bounds) : nil
+                do {
+                    try await fetchTiles(tiles, versions: versions, generation: generation, now: now, force: false)
+                } catch ReciclarAPIError.areaVersionExpired {
+                    let latest = try await refreshMapVersions(generation: generation, now: now, force: true)
+                    try await fetchTiles(tiles, versions: latest, generation: generation, now: now, force: false)
+                }
+                if let fetched = try await events {
+                    try await saveEvents(fetched, bounds: bounds, generation: generation, now: now)
+                }
+                try touchViewport(tiles, bounds: bounds, generation: generation, now: now)
+                return
+            } catch ReciclarAPIError.notFound {
+                try checkGeneration(generation)
+                mapVersions = nil
+            }
+        }
+        try await fetchTiles(tiles, versions: nil, generation: generation, now: now, force: force)
+        if eventsStale, let events = try await loadEvents(bounds) {
+            try await saveEvents(events, bounds: bounds, generation: generation, now: now)
+        }
+        try touchViewport(tiles, bounds: bounds, generation: generation, now: now)
+    }
+
+    private func touchViewport(_ tiles: [SlippyTileCoordinate], bounds: GeographicBounds, generation: Int, now: Date) throws {
+        try checkGeneration(generation)
+        touch(tiles, now: now)
+        touchEvents(bounds, now: now)
+    }
+
+    private func refreshMapVersions(generation: Int, now: Date, force: Bool) async throws -> MapVersions? {
+        if !force, let checked = mapVersionsCheckedAt, isFresh(since: checked, now: now) { return mapVersions }
+        let versions = try await client.fetchMapVersions(force: force)
+        try checkGeneration(generation)
+        mapVersions = versions
+        mapVersionsCheckedAt = now
+        return versions
+    }
+
+    private func checkGeneration(_ generation: Int) throws {
+        try Task.checkCancellation()
+        guard generation == requestGeneration else { throw CancellationError() }
     }
 
     private func tilesAreAvailable(at now: Date) -> Bool {
@@ -196,9 +234,18 @@ public actor AreaRepository {
         var token: String?
         var fixture = false
         var complete = false
+        var restarted = false
         for _ in 0..<1_000 {
             try Task.checkCancellation()
-            let result = try await client.fetchArea(bounds: bounds, cursor: cursor)
+            let result: AreaPage
+            do {
+                result = try await client.fetchArea(bounds: bounds, cursor: cursor)
+            } catch ReciclarAPIError.areaVersionExpired where cursor != nil && !restarted {
+                // A catalog published mid-pagination. Restart this area once on the new generation.
+                restarted = true
+                (locations, events, cursor, seen, token) = ([:], [:], nil, [], nil)
+                continue
+            }
             let page = result.page
             guard generation == requestGeneration else { throw CancellationError() }
             guard result.bounds == bounds, !page.isCompleteReplacement,
@@ -223,7 +270,7 @@ public actor AreaRepository {
         let isFixture = fixture
         let protected = protectedIDs
         let limit = byteLimit
-        try await commit { current in
+        try await commit(areaGeneration: generation) { current in
             var next = current
             var all = Dictionary(current.locations.map { ($0.id, $0) }, uniquingKeysWith: { _, b in b })
             for (id, location) in fetchedLocations { all[id] = location }
@@ -239,12 +286,6 @@ public actor AreaRepository {
             }
             next.communityEventAreas.removeAll { bounds.contains($0.bounds) }
             next.communityEventAreas.append(CachedArea(bounds: bounds, syncedAt: now, locationIDs: []))
-            LocationIdentityCrosswalk.apply(
-                existing: current.locations,
-                fetched: Array(fetchedLocations.values),
-                to: &next,
-                locations: &all
-            )
             next.locations = Array(all.values)
             next.isFixtureData = isFixture
             next.syncToken = nil
@@ -269,16 +310,25 @@ public actor AreaRepository {
         }
     }
 
-    private func fetchTile(_ tile: SlippyTileCoordinate, generation: Int, now: Date) async throws {
+    private func fetchLegacyTile(_ tile: SlippyTileCoordinate, generation: Int) async throws -> TileUpdate {
         var locations: [String: Ecoponto] = [:]
         var cursor: String?
         var seen = Set<String>()
         var token: String?
         var fixture = false
         var complete = false
+        var restarted = false
         for _ in 0..<1_000 {
             try Task.checkCancellation()
-            let result = try await client.fetchTile(tile, cursor: cursor)
+            let result: TilePage
+            do {
+                result = try await client.fetchTile(tile, cursor: cursor)
+            } catch ReciclarAPIError.areaVersionExpired where cursor != nil && !restarted {
+                // A catalog published mid-pagination. Restart this tile once on the new generation.
+                restarted = true
+                (locations, cursor, seen, token) = ([:], nil, [], nil)
+                continue
+            }
             let page = result.page
             guard generation == requestGeneration else { throw CancellationError() }
             guard result.tile == tile,
@@ -297,42 +347,88 @@ public actor AreaRepository {
             cursor = next
         }
         guard complete else { throw ReciclarAPIError.invalidResponse }
-        let fetchedLocations = locations
-        let isFixture = fixture
+        return TileUpdate(tile: tile, locations: Array(locations.values), readings: nil, isFixture: fixture)
+    }
+
+    private func fetchTiles(
+        _ tiles: [SlippyTileCoordinate], versions: MapVersions?, generation: Int, now: Date, force: Bool
+    ) async throws {
+        let cached = Dictionary(snapshot.cachedAreas.compactMap { area in area.tile.map { ($0, area) } },
+                                uniquingKeysWith: { first, _ in first })
+        let stale = tiles.filter { tile in
+            if let versions { return cached[tile]?.mapVersions != versions }
+            return force || !isFresh(tile, now: now)
+        }
+        guard !stale.isEmpty else { return }
+        let updates = try await withThrowingTaskGroup(of: TileUpdate.self) { group in
+            for tile in stale {
+                let replaceCatalog = cached[tile]?.mapVersions?.catalog != versions?.catalog
+                group.addTask {
+                    if let versions {
+                        async let readings = self.client.fetchFillTile(tile, version: versions.fill)
+                        let locations = replaceCatalog ? try await self.client.fetchMapTile(tile, version: versions.catalog) : nil
+                        return try await TileUpdate(tile: tile, locations: locations, readings: readings, isFixture: false)
+                    }
+                    return try await self.fetchLegacyTile(tile, generation: generation)
+                }
+            }
+            var completed: [TileUpdate] = []
+            for try await update in group { completed.append(update) }
+            return completed
+        }
+        try checkGeneration(generation)
         let protected = protectedIDs
         let limit = byteLimit
         let zoom = tileZoom
-        try await commit { current in
+        let visible = Set(tiles)
+        try await commit(areaGeneration: generation) { current in
             var next = current
-            var all = Dictionary(current.locations.map { ($0.id, $0) }, uniquingKeysWith: { _, b in b })
-            for (id, location) in fetchedLocations { all[id] = location }
-            let previousIDs = current.cachedAreas.first { $0.tile == tile }?.locationIDs ?? []
-            let gone = previousIDs.subtracting(fetchedLocations.keys).filter { id in
-                guard let location = all[id] else { return true }
-                return SlippyMapTiles.tile(containing: location.coordinate, zoom: zoom) == tile
+            var all = Dictionary(current.locations.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
+            var memberships: [SlippyTileCoordinate: Set<String>] = [:]
+            for update in updates {
+                let previousIDs = cached[update.tile]?.locationIDs ?? []
+                let ids = update.locations.map { Set($0.map(\.id)) } ?? previousIDs
+                memberships[update.tile] = ids
+                for location in update.locations ?? [] { all[location.id] = location }
             }
-            for index in next.cachedAreas.indices where next.cachedAreas[index].tile == nil {
-                next.cachedAreas[index].locationIDs.subtract(gone)
+            let replacedTiles = Set(updates.filter { $0.locations != nil }.map(\.tile))
+            let gone = Set(current.locations.compactMap { location -> String? in
+                guard let tile = all[location.id].flatMap({ SlippyMapTiles.tile(containing: $0.coordinate, zoom: zoom) }),
+                      replacedTiles.contains(tile), memberships[tile]?.contains(location.id) == false else { return nil }
+                return location.id
+            })
+            if !gone.isEmpty {
+                for index in next.cachedAreas.indices { next.cachedAreas[index].locationIDs.subtract(gone) }
+                for id in gone where !protected.contains(id) { all.removeValue(forKey: id) }
             }
-            for id in gone where !protected.contains(id) { all.removeValue(forKey: id) }
-            next.cachedAreas.removeAll { $0.tile == tile }
-            next.cachedAreas.append(CachedArea(bounds: tile.bounds, syncedAt: now, locationIDs: Set(fetchedLocations.keys), tile: tile))
-            LocationIdentityCrosswalk.apply(
-                existing: current.locations,
-                fetched: Array(fetchedLocations.values),
-                to: &next,
-                locations: &all
-            )
+            next.cachedAreas.removeAll { $0.tile.flatMap { memberships[$0] } != nil }
+            for update in updates {
+                let ids = memberships[update.tile] ?? []
+                if let readings = update.readings {
+                    for id in ids {
+                        guard var location = all[id] else { continue }
+                        let point = readings[id]
+                        for index in location.containers.indices {
+                            location.containers[index].fillReading = point?[location.containers[index].id]
+                        }
+                        all[id] = location
+                    }
+                }
+                next.cachedAreas.append(CachedArea(
+                    bounds: update.tile.bounds, syncedAt: now, locationIDs: ids,
+                    tile: update.tile, mapVersions: versions
+                ))
+            }
             next.locations = Array(all.values)
-            next.isFixtureData = isFixture
+            next.isFixtureData = updates.allSatisfy(\.isFixture)
             next.syncToken = nil
             next.lastSuccessfulSync = nil
             var estimated = CacheByteLedger.measure(next)
             while estimated.total > limit {
-                guard let oldest = next.cachedAreas.indices.filter({ next.cachedAreas[$0].tile != tile })
+                guard let oldest = next.cachedAreas.indices.filter({ next.cachedAreas[$0].tile.map { !visible.contains($0) } ?? true })
                     .min(by: { next.cachedAreas[$0].accessedAt < next.cachedAreas[$1].accessedAt }) else { break }
                 let removedArea = next.cachedAreas.remove(at: oldest)
-                let retained = next.cachedAreas.reduce(protected) { $0.union($1.locationIDs) }.union(fetchedLocations.keys)
+                let retained = next.cachedAreas.reduce(protected) { $0.union($1.locationIDs) }
                 let removedLocations = next.locations.filter { !retained.contains($0.id) }
                 let removedEvents = next.communityEvents.filter { !retained.contains($0.ecopontoID) }
                 next.locations.removeAll { !retained.contains($0.id) }
@@ -347,12 +443,14 @@ public actor AreaRepository {
         }
     }
 
-    private func fetchEvents(_ bounds: GeographicBounds, generation: Int, now: Date) async throws {
-        try Task.checkCancellation()
-        let page = try await client.fetchCommunityEvents(bounds: bounds)
-        guard generation == requestGeneration else { throw CancellationError() }
-        let fetched = page.events
-        try await commit { current in
+    private func loadEvents(_ bounds: GeographicBounds) async throws -> [CommunityEvent]? {
+        do { return try await client.fetchCommunityEvents(bounds: bounds).events }
+        catch ReciclarAPIError.notFound { return nil }
+    }
+
+    private func saveEvents(_ fetched: [CommunityEvent], bounds: GeographicBounds, generation: Int, now: Date) async throws {
+        try checkGeneration(generation)
+        try await commit(areaGeneration: generation) { current in
             var next = current
             let inside = Set(current.locations.filter { bounds.contains($0.coordinate) }.map(\.id))
             var byID: [String: CommunityEvent] = [:]
@@ -407,9 +505,7 @@ public actor AreaRepository {
         var seen = Set<String>()
         var pending: [String] = []
         for id in ids where seen.insert(id).inserted {
-            // A retired three-part id makes the API reject the whole ids batch.
-            if LocationIDStyle.isLegacySourceKey(id) { continue }
-            if isFreshFromTile(id, now: now) { continue }
+            if !id.hasPrefix("nldr:"), isFreshFromTile(id, now: now) { continue }
             if !force, let last = favouriteFetchedAt[id],
                now.timeIntervalSince(last) >= 0, now.timeIntervalSince(last) < MapTilePolicy.freshness {
                 continue
@@ -428,6 +524,7 @@ public actor AreaRepository {
                 let result = try await client.fetchLocations(ids: batch)
                 let locations = result.locations
                 let missing = Set(result.missing)
+                let renames = result.replacedBy
                 try await commit { current in
                     var next = current
                     var all = Dictionary(next.locations.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
@@ -439,12 +536,10 @@ public actor AreaRepository {
                         next.removedLocationIDs.insert(id)
                         all.removeValue(forKey: id)
                     }
-                    LocationIdentityCrosswalk.apply(
-                        existing: current.locations,
-                        fetched: locations,
-                        to: &next,
-                        locations: &all
-                    )
+                    if !missing.isEmpty {
+                        for index in next.cachedAreas.indices { next.cachedAreas[index].locationIDs.subtract(missing) }
+                    }
+                    next.applyIdentityRenames(renames, locations: &all)
                     next.locations = Array(all.values)
                     return next
                 }
@@ -464,15 +559,24 @@ public actor AreaRepository {
 
     private func isFresh(_ tile: SlippyTileCoordinate, now: Date) -> Bool {
         guard let area = snapshot.cachedAreas.first(where: { $0.tile == tile }) else { return false }
-        let age = now.timeIntervalSince(area.syncedAt)
+        return isFresh(area, now: now)
+    }
+
+    private func isFresh(_ area: CachedArea, now: Date) -> Bool {
+        guard let versions = area.mapVersions else { return mapVersions == nil && isFresh(since: area.syncedAt, now: now) }
+        guard let checked = mapVersionsCheckedAt else { return false }
+        return isFresh(since: checked, now: now) && versions == mapVersions
+    }
+
+    private func isFresh(since checked: Date, now: Date) -> Bool {
+        let age = now.timeIntervalSince(checked)
         return age >= 0 && age < MapTilePolicy.freshness
     }
 
     private func isFreshFromTile(_ id: String, now: Date) -> Bool {
         snapshot.cachedAreas.contains { area in
             guard area.tile != nil, area.locationIDs.contains(id) else { return false }
-            let age = now.timeIntervalSince(area.syncedAt)
-            return age >= 0 && age < MapTilePolicy.freshness
+            return isFresh(area, now: now)
         }
     }
 
@@ -551,10 +655,11 @@ public actor AreaRepository {
     }
 
     // Serialize transforms across actor reentrancy. Disk writes debounce separately.
-    private func commit(keepOnWriteFailure: Bool = false, _ transform: @escaping @Sendable (LocationSnapshot) throws -> LocationSnapshot) async throws {
+    private func commit(areaGeneration: Int? = nil, keepOnWriteFailure: Bool = false, _ transform: @escaping @Sendable (LocationSnapshot) throws -> LocationSnapshot) async throws {
         let previous = applyTail
         let stage = Task { () throws -> Void in
             if let previous { _ = await previous.value }
+            if let areaGeneration, areaGeneration != self.requestGeneration { throw CancellationError() }
             try self.apply(transform)
         }
         applyTail = Task { _ = try? await stage.value }
@@ -640,6 +745,13 @@ public actor AreaRepository {
 
 }
 
+private struct TileUpdate: Sendable {
+    var tile: SlippyTileCoordinate
+    var locations: [Ecoponto]?
+    var readings: TileReadings?
+    var isFixture: Bool
+}
+
 private struct SaveWaiter: Sendable {
     var keepOnWriteFailure: Bool
     var continuation: CheckedContinuation<Void, Error>
@@ -698,7 +810,6 @@ private enum CacheByteEstimate {
             ("id", string(location.id)),
             ("coordinate", bytes(of: location.coordinate)),
             ("containers", array(location.containers.map(bytes(of:)))),
-            ("provenance", object([("label", string(location.provenance.label))])),
         ]
         if let value = location.concessionaireID { fields.append(("concessionaireID", string(value))) }
         if let value = location.district { fields.append(("district", string(value))) }
@@ -730,6 +841,9 @@ private enum CacheByteEstimate {
         if let value = area.tileZoom { fields.append(("tileZoom", int(value))) }
         if let value = area.tileX { fields.append(("tileX", int(value))) }
         if let value = area.tileY { fields.append(("tileY", int(value))) }
+        if let value = area.mapVersions {
+            fields.append(("mapVersions", object([("catalog", string(value.catalog)), ("fill", string(value.fill))])))
+        }
         return object(fields)
     }
 

@@ -71,30 +71,6 @@ public struct Container: Identifiable, Hashable, Sendable, Codable {
     }
 }
 
-public struct DataProvenance: Hashable, Sendable, Codable {
-    public var label: String
-
-    public init(label: String) {
-        self.label = label
-    }
-
-    public static let developmentFixture = DataProvenance(label: "Fixture de desenvolvimento")
-
-    /// Operator name when the label uses `prefix / operator`. A blank label is hidden.
-    public var userFacingLabel: String? {
-        Self.userFacingLabel(from: label)
-    }
-
-    public static func userFacingLabel(from raw: String) -> String? {
-        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !value.isEmpty else { return nil }
-        let separator = " / "
-        guard let range = value.range(of: separator, options: .backwards) else { return value }
-        let operatorName = value[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
-        return operatorName.isEmpty ? nil : operatorName
-    }
-}
-
 public struct Ecoponto: Identifiable, Hashable, Sendable, Codable {
     /// Location id kept as a string. Global uniqueness is unconfirmed.
     public var id: String
@@ -107,7 +83,6 @@ public struct Ecoponto: Identifiable, Hashable, Sendable, Codable {
     public var address: String?
     public var locationDescription: String?
     public var containers: [Container]
-    public var provenance: DataProvenance
 
     public init(
         id: String,
@@ -119,8 +94,7 @@ public struct Ecoponto: Identifiable, Hashable, Sendable, Codable {
         locality: String? = nil,
         address: String? = nil,
         locationDescription: String? = nil,
-        containers: [Container],
-        provenance: DataProvenance
+        containers: [Container]
     ) {
         self.id = id
         self.concessionaireID = concessionaireID
@@ -132,7 +106,6 @@ public struct Ecoponto: Identifiable, Hashable, Sendable, Codable {
         self.address = address
         self.locationDescription = locationDescription
         self.containers = containers
-        self.provenance = provenance
     }
 
     public var acceptedCategoryIDs: Set<WasteCategory.ID> {
@@ -305,7 +278,6 @@ public struct LocationSnapshot: Hashable, Sendable, Codable {
 public struct LocationSyncPage: Sendable {
     public var locations: [Ecoponto]
     public var communityEvents: [CommunityEvent]
-    public var removedIDs: [String]
     public var isCompleteReplacement: Bool
     public var isFixtureData: Bool
     public var hasMore: Bool
@@ -317,7 +289,6 @@ public struct LocationSyncPage: Sendable {
     public init(
         locations: [Ecoponto],
         communityEvents: [CommunityEvent],
-        removedIDs: [String] = [],
         isCompleteReplacement: Bool,
         isFixtureData: Bool,
         hasMore: Bool = false,
@@ -328,7 +299,6 @@ public struct LocationSyncPage: Sendable {
     ) {
         self.locations = locations
         self.communityEvents = communityEvents
-        self.removedIDs = removedIDs
         self.isCompleteReplacement = isCompleteReplacement
         self.isFixtureData = isFixtureData
         self.hasMore = hasMore
@@ -564,6 +534,8 @@ public enum ReciclarAPIError: Error, Sendable, Equatable {
     case invalidResponse
     case submissionRejected
     case invalidSyncToken
+    /// 409 on a tile or bbox cursor: the catalog generation it pinned is gone. Restart that area.
+    case areaVersionExpired
     case proximity(String)
     case notFound
     case gone
@@ -591,7 +563,7 @@ public enum ReciclarAPIError: Error, Sendable, Equatable {
             "Este ecoponto já não consta da fonte."
         case .notFound:
             "Este ecoponto não está disponível."
-        case .unavailable, .invalidResponse, .submissionRejected, .invalidSyncToken:
+        case .unavailable, .invalidResponse, .submissionRejected, .invalidSyncToken, .areaVersionExpired:
             nil
         }
     }

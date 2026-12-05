@@ -8,7 +8,7 @@ func runAreaChecks() async -> [String] {
     let point = Coordinate(latitude: 41.55, longitude: -8.4)
     let bounds = GeographicBounds(center: point, latitudeDelta: 0.03, longitudeDelta: 0.03)
     let inner = GeographicBounds(center: point, latitudeDelta: 0.01, longitudeDelta: 0.01)
-    let location = Ecoponto(id: "one", coordinate: point, containers: [], provenance: .developmentFixture)
+    let location = Ecoponto(id: "one", coordinate: point, containers: [])
     func page(_ rows: [Ecoponto], more: Bool = false, cursor: String? = nil, token: String = "v1") -> LocationSyncPage {
         LocationSyncPage(locations: rows, communityEvents: [], isCompleteReplacement: false,
                          isFixtureData: true, hasMore: more, nextCursor: cursor, syncToken: token)
@@ -56,6 +56,25 @@ func runAreaChecks() async -> [String] {
         check(await repo.currentSnapshot().locations.isEmpty, "absent records removed from local area")
         check(await repo.currentSnapshot().removedLocationIDs.isEmpty, "absence is not a global deletion")
     } catch { failures.append("empty area: \(error)") }
+
+    // The daily catalog can publish between two pages. A 409 on a cursor restarts that area once.
+    await client.setPages([page([location], more: true, cursor: "1"), page([])])
+    await client.setExpiredCursorPages(1)
+    do {
+        try await repo.refreshArea(bounds, now: now, force: true)
+        check(await repo.currentSnapshot().locations == [location], "expired cursor restarts the area on the new catalog")
+        check(await client.expiredCursorPages == 0, "the restart consumed the expired cursor")
+    } catch { failures.append("expired cursor restart: \(error)") }
+    let restartedCache = await repo.currentSnapshot()
+    await client.setExpiredCursorPages(2)
+    do {
+        try await repo.refreshArea(bounds, now: now, force: true)
+        failures.append("a second expired cursor should throw")
+    } catch {
+        check(error as? ReciclarAPIError == .areaVersionExpired, "a second expired cursor surfaces the error")
+        check(await repo.currentSnapshot() == restartedCache, "a failed restart keeps the cache")
+    }
+    await client.setExpiredCursorPages(0)
 
     // A confirmed server report must remain successful even if local persistence fails.
     await store.setAreaFailSave(true)
@@ -126,9 +145,9 @@ func runAreaChecks() async -> [String] {
 
     let favouriteClient = MockReciclarClient(clock: { now })
     let favouriteRepo = AreaRepository(client: favouriteClient, store: InMemorySnapshotStore())
-    let inside = Ecoponto(id: "inside", coordinate: point, containers: [], provenance: .developmentFixture)
+    let inside = Ecoponto(id: "inside", coordinate: point, containers: [])
     let outsidePoint = Coordinate(latitude: 41.15, longitude: -8.6)
-    let outside = Ecoponto(id: "outside", coordinate: outsidePoint, containers: [], provenance: .developmentFixture)
+    let outside = Ecoponto(id: "outside", coordinate: outsidePoint, containers: [])
     await favouriteClient.setPages([page([inside])])
     await favouriteClient.setExtraLocations(["outside": outside])
     await favouriteClient.setGoneIDs(["missing-fav"])
@@ -183,9 +202,9 @@ func runAreaChecks() async -> [String] {
     let farPoint = Coordinate(latitude: 38.754, longitude: -9.053)
     let farBounds = GeographicBounds(center: farPoint, latitudeDelta: 0.002, longitudeDelta: 0.002)
     let nearBounds = GeographicBounds(center: point, latitudeDelta: 0.002, longitudeDelta: 0.002)
-    let nearLocation = Ecoponto(id: "near", coordinate: point, containers: [], provenance: .developmentFixture)
-    let oldLocation = Ecoponto(id: "old", coordinate: farPoint, containers: [], provenance: .developmentFixture)
-    let favourite = Ecoponto(id: "fav", coordinate: farPoint, containers: [], provenance: .developmentFixture)
+    let nearLocation = Ecoponto(id: "near", coordinate: point, containers: [])
+    let oldLocation = Ecoponto(id: "old", coordinate: farPoint, containers: [])
+    let favourite = Ecoponto(id: "fav", coordinate: farPoint, containers: [])
     let limitClient = MockReciclarClient(clock: { now })
     let limited = AreaRepository(client: limitClient, store: InMemorySnapshotStore(), byteLimit: 1)
     await limited.protectFavourites(["fav"])
@@ -207,47 +226,37 @@ func runAreaChecks() async -> [String] {
         }
     } catch { failures.append("cache limit: \(error)") }
 
-    let stable = Coordinate(latitude: 41.5, longitude: -8.5)
-    let legacyID = "legacy:op:1"
-    let publicID = "rc_0123456789abcdef0123"
-    let legacy = Ecoponto(id: legacyID, coordinate: stable, containers: [], provenance: .developmentFixture)
-    let published = Ecoponto(id: publicID, coordinate: stable, containers: [], provenance: .developmentFixture)
-    let drifted = Ecoponto(
-        id: publicID,
-        coordinate: Coordinate(latitude: stable.latitude + 0.0000004, longitude: stable.longitude),
-        containers: [],
-        provenance: .developmentFixture
-    )
-    let moved = Ecoponto(
-        id: publicID,
-        coordinate: Coordinate(latitude: stable.latitude + 0.00002, longitude: stable.longitude),
-        containers: [],
-        provenance: .developmentFixture
-    )
-    let otherLegacy = Ecoponto(id: "legacy:op:2", coordinate: stable, containers: [], provenance: .developmentFixture)
-    let secondPublic = Ecoponto(id: "rc_aaaaaaaaaaaaaaaaaaaa", coordinate: stable, containers: [], provenance: .developmentFixture)
-    check(!LocationIDStyle.isLegacySourceKey(publicID), "public id is not a retired id")
-    check(LocationIDStyle.isLegacySourceKey(legacyID), "retired id has three parts")
-    check(!LocationIDStyle.isLegacySourceKey("legacy:op"), "short id stays opaque")
-    check(!LocationIDStyle.isLegacySourceKey("legacy:op:1:more"), "extra colon stays opaque")
-    check(
-        LocationIdentityCrosswalk.renames(existing: [legacy], fetched: [published]) == [legacyID: publicID],
-        "same coordinate retargets one legacy id"
-    )
-    check(
-        LocationIdentityCrosswalk.renames(existing: [legacy], fetched: [drifted]) == [legacyID: publicID],
-        "sub-metre drift still matches"
-    )
-    check(LocationIdentityCrosswalk.renames(existing: [legacy], fetched: [moved]).isEmpty, "a moved coordinate is not the same ecoponto")
-    check(
-        LocationIdentityCrosswalk.renames(existing: [legacy, otherLegacy], fetched: [published]).isEmpty,
-        "two legacy ids at one coordinate stay unmatched"
-    )
-    check(
-        LocationIdentityCrosswalk.renames(existing: [legacy], fetched: [published, secondPublic]).isEmpty,
-        "two public ids at one coordinate stay unmatched"
-    )
+    let tileStore = InMemorySnapshotStore()
+    let mappedContainer = Container(id: "glass", category: .sampleGlass)
+    let mappedLocation = Ecoponto(id: "mapped", coordinate: point, containers: [mappedContainer])
+    let mapClient = VersionedMapClient(location: mappedLocation)
+    let mapRepo = AreaRepository(client: mapClient, store: tileStore)
+    do {
+        await mapClient.publish(catalog: "today", fill: "morning", reading: FillReading(percentFull: 30, recordedAt: now))
+        try await mapRepo.refreshArea(bounds, now: now)
+        check(await mapRepo.currentSnapshot().location(id: "mapped")?.containers.first?.fillReading?.percentFull == 30,
+              "versioned tiles overlay the reading by point and container id")
+        let requests = await mapClient.requests
+        check(requests == .init(versions: 1, catalog: 1, fill: 1), "cold map fetches one catalog and fill tile")
 
+        try await mapRepo.refreshArea(bounds, now: now.addingTimeInterval(901))
+        check(await mapClient.requests == .init(versions: 2, catalog: 1, fill: 1), "unchanged map checks versions without reloading tiles")
+
+        let reloaded = AreaRepository(client: mapClient, store: tileStore)
+        await reloaded.loadCache()
+        await mapClient.publish(catalog: "today", fill: "afternoon", reading: nil)
+        try await reloaded.refreshArea(bounds, now: now.addingTimeInterval(1_802))
+        check(await mapClient.requests == .init(versions: 3, catalog: 1, fill: 2), "relaunch reuses the saved catalog on a fill update")
+        check(await reloaded.currentSnapshot().location(id: "mapped")?.containers.first?.fillReading == nil,
+              "an absent reading clears the previous observation")
+    } catch { failures.append("versioned map: \(error)") }
+
+    let stable = Coordinate(latitude: 41.5, longitude: -8.5)
+    let legacyID = "nldr:op:1"
+    let publicID = "rc_0123456789abcdef0123"
+    let missingID = "nldr:op:9"
+    let legacy = Ecoponto(id: legacyID, coordinate: stable, containers: [])
+    let published = Ecoponto(id: publicID, coordinate: Coordinate(latitude: 41.6, longitude: -8.5), containers: [])
     let crossClient = MockReciclarClient(clock: { now })
     let crossStore = InMemorySnapshotStore()
     let crossRepo = AreaRepository(client: crossClient, store: crossStore)
@@ -256,25 +265,20 @@ func runAreaChecks() async -> [String] {
     await crossClient.setScriptedEvents([
         CommunityEvent(id: "evt-legacy", ecopontoID: legacyID, issue: .vandalised, kind: .report, serverTimestamp: now)
     ])
-    await crossRepo.protectFavourites([legacyID, "legacy:op:9"])
+    await crossRepo.protectFavourites([legacyID, missingID])
     do {
         try await crossRepo.refreshArea(crossBounds, now: now)
-        check(await crossRepo.currentSnapshot().location(id: legacyID) != nil, "legacy id is cached before the cutover")
-        await crossClient.setPages([page([published])])
-        await crossClient.setScriptedEvents([
-            CommunityEvent(id: "evt-public", ecopontoID: publicID, issue: .vandalised, kind: .report, serverTimestamp: now)
-        ])
-        try await crossRepo.refreshArea(crossBounds, now: now.addingTimeInterval(901), force: true)
+        await crossClient.setExtraLocations([publicID: published])
+        await crossClient.setReplacedIDs([legacyID: publicID])
+        await crossRepo.refreshFavourites([legacyID, missingID, publicID], now: now.addingTimeInterval(901), force: true)
         let migrated = await crossRepo.currentSnapshot()
+        check(await crossClient.idBatchCalls.last == [legacyID, missingID, publicID].sorted(), "legacy and public ids share a batch")
         check(migrated.location(id: legacyID) == nil, "legacy location is replaced")
-        check(migrated.location(id: publicID) != nil, "public location is stored")
+        check(migrated.location(id: publicID) == published, "server replacement survives a change of coordinates")
+        check(migrated.removedLocationIDs == [missingID], "only a missing id is marked unavailable")
         check(migrated.identityRenames == [legacyID: publicID], "rename is kept for favourites")
-        check(!migrated.communityEvents.contains { $0.ecopontoID == legacyID }, "events leave the legacy id")
-        check(migrated.communityEvents.contains { $0.ecopontoID == publicID }, "events follow the public id")
+        check(migrated.communityEvents.first?.ecopontoID == publicID, "events follow the public id")
         check(!migrated.cachedAreas.contains { $0.locationIDs.contains(legacyID) }, "tile membership drops the legacy id")
-        let callsBefore = await crossClient.idBatchCalls.count
-        await crossRepo.refreshFavourites([legacyID, "legacy:op:9", publicID], now: now.addingTimeInterval(901), force: true)
-        check(await crossClient.idBatchCalls.count == callsBefore, "retired ids are not sent and the fresh public id is skipped")
         let pending = AreaRepository(client: crossClient, store: crossStore)
         await pending.loadCache()
         check(await pending.currentSnapshot().identityRenames == [legacyID: publicID], "rename survives relaunch")
@@ -292,36 +296,60 @@ func runAreaChecks() async -> [String] {
         await reloaded.loadCache()
         check(await reloaded.currentSnapshot().location(id: publicID) != nil, "public id survives reload")
         check(await reloaded.currentSnapshot().location(id: legacyID) == nil, "legacy id stays gone after reload")
-    } catch { failures.append("identity crosswalk: \(error)") }
+    } catch { failures.append("identity replacement: \(error)") }
 
-    let ambiguousClient = MockReciclarClient(clock: { now })
-    let ambiguousRepo = AreaRepository(client: ambiguousClient, store: InMemorySnapshotStore())
-    await ambiguousRepo.protectFavourites([legacyID, "legacy:op:2"])
-    await ambiguousClient.setPages([page([legacy, otherLegacy])])
-    do {
-        try await ambiguousRepo.refreshArea(crossBounds, now: now)
-        await ambiguousClient.setPages([page([published])])
-        try await ambiguousRepo.refreshArea(crossBounds, now: now.addingTimeInterval(901), force: true)
-        let kept = await ambiguousRepo.currentSnapshot()
-        check(kept.location(id: legacyID) != nil, "ambiguous legacy favourite stays")
-        check(kept.location(id: "legacy:op:2") != nil, "second legacy favourite stays")
-        check(kept.location(id: publicID) != nil, "public location is stored beside an ambiguous pair")
-        check(kept.identityRenames.isEmpty, "ambiguous coordinates are not merged")
-    } catch { failures.append("ambiguous identity: \(error)") }
-
-    let bothClient = MockReciclarClient(clock: { now })
-    let bothRepo = AreaRepository(client: bothClient, store: InMemorySnapshotStore())
-    await bothClient.setPages([page([legacy, published])])
-    do {
-        try await bothRepo.refreshArea(crossBounds, now: now)
-        let kept = await bothRepo.currentSnapshot()
-        check(kept.location(id: legacyID) == nil, "a mixed response keeps the public id only")
-        check(kept.location(id: publicID) != nil, "a mixed response stores the public id")
-        check(kept.identityRenames == [legacyID: publicID], "a mixed response records the rename")
-    } catch { failures.append("mixed identity response: \(error)") }
     return failures
 }
 
 extension InMemorySnapshotStore {
     func setAreaFailSave(_ value: Bool) { failSave = value }
+}
+
+extension MockReciclarClient {
+    func setReplacedIDs(_ value: [String: String]) { replacedIDs = value }
+}
+
+private actor VersionedMapClient: ReciclarAPIClient {
+    struct Requests: Equatable {
+        var versions = 0
+        var catalog = 0
+        var fill = 0
+    }
+
+    private let location: Ecoponto
+    private var versions = MapVersions(catalog: "", fill: "")
+    private var reading: FillReading?
+    private(set) var requests = Requests()
+
+    init(location: Ecoponto) { self.location = location }
+
+    func publish(catalog: String, fill: String, reading: FillReading?) {
+        versions = MapVersions(catalog: catalog, fill: fill)
+        self.reading = reading
+    }
+
+    func fetchMapVersions(force: Bool) async throws -> MapVersions? {
+        requests.versions += 1
+        return versions
+    }
+
+    func fetchMapTile(_ tile: SlippyTileCoordinate, version: String) async throws -> [Ecoponto] {
+        requests.catalog += 1
+        return tile.bounds.contains(location.coordinate) ? [location] : []
+    }
+
+    func fetchFillTile(_ tile: SlippyTileCoordinate, version: String) async throws -> TileReadings {
+        requests.fill += 1
+        guard let reading, tile.bounds.contains(location.coordinate) else { return [:] }
+        return [location.id: ["glass": reading]]
+    }
+
+    func fetchCommunityEvents(bounds: GeographicBounds) async throws -> CommunityEventsPage {
+        CommunityEventsPage(asOf: nil, events: [])
+    }
+
+    func fetchStats() async throws -> CatalogStatistics { throw ReciclarAPIError.notFound }
+    func fetchLocation(id: String) async throws -> LocationDetailResponse { throw ReciclarAPIError.notFound }
+    func submitReport(_ request: IssueSubmissionRequest) async throws -> CommunityEvent { throw ReciclarAPIError.notFound }
+    func submitResolution(_ request: IssueResolutionRequest) async throws -> CommunityEvent { throw ReciclarAPIError.notFound }
 }

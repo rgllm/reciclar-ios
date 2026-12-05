@@ -45,8 +45,7 @@ public enum DevelopmentFixtures {
                     container(id: "north-glass", category: glass, color: "Verde", percent: 22, age: 2 * hour),
                     container(id: "north-pack", category: packaging, color: "Amarelo", percent: 40, age: 2 * hour),
                     container(id: "north-paper", category: paper, color: "Azul", percent: 18, age: 2 * hour),
-                ],
-                provenance: .developmentFixture
+                ]
             ),
             Ecoponto(
                 id: "dev-south",
@@ -60,8 +59,7 @@ public enum DevelopmentFixtures {
                     container(id: "south-glass", category: glass, color: "Verde", percent: 91, age: 3 * hour),
                     container(id: "south-pack", category: packaging, color: "Amarelo", percent: 95, age: 3 * hour),
                     container(id: "south-paper", category: paper, color: "Azul", percent: 90, age: 3 * hour),
-                ],
-                provenance: .developmentFixture
+                ]
             ),
             Ecoponto(
                 id: "dev-east",
@@ -74,8 +72,7 @@ public enum DevelopmentFixtures {
                 containers: [
                     container(id: "east-glass", category: glass, color: "Verde", percent: 30, age: 30 * hour),
                     container(id: "east-pack", category: packaging, color: "Amarelo", percent: 12, age: 1 * hour),
-                ],
-                provenance: .developmentFixture
+                ]
             ),
             Ecoponto(
                 id: "dev-west",
@@ -89,8 +86,7 @@ public enum DevelopmentFixtures {
                     container(id: "west-glass", category: glass, color: "Verde", percent: nil, age: nil),
                     container(id: "west-pack", category: packaging, color: "Amarelo", percent: nil, age: nil),
                     container(id: "west-paper", category: paper, color: "Azul", percent: nil, age: nil),
-                ],
-                provenance: .developmentFixture
+                ]
             ),
             Ecoponto(
                 id: "dev-central",
@@ -103,8 +99,7 @@ public enum DevelopmentFixtures {
                 containers: [
                     container(id: "central-glass", category: glass, color: "Verde", percent: 10, age: -2 * hour),
                     container(id: "central-paper", category: paper, color: "Azul", percent: 44, age: 4 * hour),
-                ],
-                provenance: .developmentFixture
+                ]
             ),
             Ecoponto(
                 id: "dev-ridge",
@@ -118,8 +113,7 @@ public enum DevelopmentFixtures {
                     container(id: "ridge-glass", category: glass, color: "Verde", percent: 55, age: 5 * hour),
                     container(id: "ridge-pack", category: packaging, color: "Amarelo", percent: 60, age: 5 * hour),
                     container(id: "ridge-paper", category: paper, color: "Azul", percent: 15, age: 5 * hour),
-                ],
-                provenance: .developmentFixture
+                ]
             ),
         ]
 

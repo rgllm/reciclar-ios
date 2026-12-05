@@ -39,8 +39,9 @@ enum MapPalette {
 }
 
 enum MapPinPresentation {
-    static func containerCount(for location: Ecoponto) -> Int {
-        location.containers.count
+    static func containerCountText(for location: Ecoponto) -> String {
+        let count = location.containers.count
+        return count == 1 ? "1 contentor" : "\(count) contentores"
     }
 
     static func status(for location: Ecoponto, filter: LocationFilter, at now: Date) -> LocationSpaceStatus {
@@ -48,9 +49,7 @@ enum MapPinPresentation {
     }
 
     static func accessibilityLabel(for location: Ecoponto, status: LocationSpaceStatus) -> String {
-        let count = containerCount(for: location)
-        let containers = count == 1 ? "1 contentor" : "\(count) contentores"
-        return "\(location.displayName). \(status.accessibilityLabel). \(containers)."
+        "\(location.displayName). \(status.accessibilityLabel). \(containerCountText(for: location))."
     }
 }
 

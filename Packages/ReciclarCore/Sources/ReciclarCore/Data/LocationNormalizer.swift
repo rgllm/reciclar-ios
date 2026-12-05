@@ -21,19 +21,18 @@ public struct NormalizationResult: Sendable {
 }
 
 public enum LocationNormalizer {
-    public static func decode(from data: Data, provenance: DataProvenance) throws -> NormalizationResult {
+    public static func decode(from data: Data) throws -> NormalizationResult {
         let locations: [UpstreamLocationDTO]
         if let array = try? JSONDecoder().decode([UpstreamLocationDTO].self, from: data) {
             locations = array
         } else {
             locations = [try JSONDecoder().decode(UpstreamLocationDTO.self, from: data)]
         }
-        return normalize(locations, provenance: provenance)
+        return normalize(locations)
     }
 
     static func normalize(
-        _ dtos: [UpstreamLocationDTO],
-        provenance: DataProvenance
+        _ dtos: [UpstreamLocationDTO]
     ) -> NormalizationResult {
         var result: [Ecoponto] = []
         var warnings: [NormalizationWarning] = []
@@ -82,8 +81,7 @@ public enum LocationNormalizer {
                     locationDescription: UpstreamParsing.absentIfBlank(dto.localdescription)
                         ?? UpstreamParsing.absentIfBlank(dto.ltdescription)
                         ?? UpstreamParsing.absentIfBlank(dto.description),
-                    containers: containers,
-                    provenance: provenance
+                    containers: containers
                 )
             )
         }

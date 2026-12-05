@@ -109,6 +109,48 @@ public actor HTTPReciclarClient: ReciclarAPIClient {
         return page
     }
 
+    public func fetchMapVersions(force: Bool) async throws -> MapVersions? {
+        let status: APIMapStatusDTO
+        do {
+            status = try await get(path: "/v1/sync", cachePolicy: force ? .reloadIgnoringLocalCacheData : .useProtocolCachePolicy)
+        } catch ReciclarAPIError.notFound {
+            return nil
+        }
+        guard let map = status.map else { return nil }
+        let format = #"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$"#
+        guard [map.catalog_version, map.fill_version].allSatisfy({ $0.range(of: format, options: .regularExpression) != nil }),
+              map.catalog_version <= map.fill_version else {
+            throw ReciclarAPIError.invalidResponse
+        }
+        return MapVersions(catalog: map.catalog_version, fill: map.fill_version)
+    }
+
+    public func fetchMapTile(_ tile: SlippyTileCoordinate, version: String) async throws -> [Ecoponto] {
+        let dto: APIVersionedMapTileDTO = try await get(path: "/v2/tiles/\(version)/\(tile.z)/\(tile.x)/\(tile.y)")
+        guard dto.tile.coordinate == tile, dto.version == version else { throw ReciclarAPIError.invalidResponse }
+        return try dto.groups.flatMap { group in
+            try group.locations.map {
+                guard let location = APILocationMapper.location(from: $0, materials: group.materials),
+                      tile.bounds.contains(location.coordinate) else { throw ReciclarAPIError.invalidResponse }
+                return location
+            }
+        }
+    }
+
+    public func fetchFillTile(_ tile: SlippyTileCoordinate, version: String) async throws -> TileReadings {
+        let dto: APIFillTileDTO = try await get(path: "/v2/fill/\(version)/\(tile.z)/\(tile.x)/\(tile.y)")
+        guard dto.tile.coordinate == tile, dto.version == version else { throw ReciclarAPIError.invalidResponse }
+        var result: TileReadings = [:]
+        for location in dto.locations {
+            for reading in location.readings where (0...100).contains(reading.percent_full) {
+                result[location.id, default: [:]][reading.id] = FillReading(
+                    percentFull: reading.percent_full, recordedAt: reading.recorded_at
+                )
+            }
+        }
+        return result
+    }
+
     public func fetchCommunityEvents(bounds: GeographicBounds) async throws -> CommunityEventsPage {
         let dto: APICommunityEventsDTO = try await get(
             path: "/v1/community-events",
@@ -127,6 +169,13 @@ public actor HTTPReciclarClient: ReciclarAPIClient {
             query: [URLQueryItem(name: "ids", value: ordered.joined(separator: ","))]
         )
         guard let batch = APILocationMapper.idBatch(from: dto) else { throw ReciclarAPIError.invalidResponse }
+        let requested = Set(ids)
+        let returned = Set(batch.locations.map(\.id))
+        guard batch.replacedBy.allSatisfy({ requested.contains($0.key) && returned.contains($0.value) && $0.key != $0.value }),
+              Set(batch.missing).isSubset(of: requested),
+              Set(batch.missing).isDisjoint(with: batch.replacedBy.keys) else {
+            throw ReciclarAPIError.invalidResponse
+        }
         return batch
     }
 
@@ -264,6 +313,8 @@ public actor HTTPReciclarClient: ReciclarAPIClient {
         switch (response.statusCode, code) {
         case (400, "invalid_sync_token"):
             return .invalidSyncToken
+        case (409, "area_version_expired"):
+            return .areaVersionExpired
         case (403, _):
             return .proximity(message.isEmpty ? "É preciso estar junto ao ecoponto para reportar ou resolver um problema." : message)
         case (404, _):
@@ -272,7 +323,7 @@ public actor HTTPReciclarClient: ReciclarAPIClient {
             return .gone
         case (429, _):
             return .rateLimited(
-                message.isEmpty ? "Demasiados reportes neste momento. Tente mais tarde." : message,
+                message.isEmpty ? "Demasiados reportes neste momento. Tenta mais tarde." : message,
                 retryAfter: retryAfter
             )
         case (503, _):

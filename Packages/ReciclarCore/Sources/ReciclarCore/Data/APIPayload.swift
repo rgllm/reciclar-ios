@@ -149,7 +149,6 @@ struct APILocationsPageDTO: Decodable, Sendable {
     var has_more: Bool
     var next_cursor: String?
     var locations: [APILocationDTO]
-    var removed_ids: [FlexibleIdentifier]
     var community_events: [APICommunityEventDTO]
 }
 
@@ -169,20 +168,13 @@ struct APILocationDTO: Decodable, Sendable {
     var locality: String?
     var address: String?
     var location_description: String?
-    var provenance: APIProvenanceDTO
-    var updated_at: Date?
     var containers: [APIContainerDTO]
-    var active_issues: [APIActiveIssueDTO]?
-}
-
-struct APIProvenanceDTO: Decodable, Sendable {
-    var label: String
 }
 
 struct APIContainerDTO: Decodable, Sendable {
     var id: FlexibleIdentifier
     var waste_type_id: FlexibleIdentifier
-    var waste_name: String
+    var waste_name: String?
     var color_token: String?
     var volume_litres: FlexibleNumber?
     var type_description: String?
@@ -195,7 +187,6 @@ struct APIContainerDTO: Decodable, Sendable {
 struct APIFillDTO: Decodable, Sendable {
     var percent_full: FlexibleNumber
     var recorded_at: Date
-    var space_available: Bool?
 }
 
 struct APICommunityEventDTO: Decodable, Sendable {
@@ -218,6 +209,8 @@ struct APITileIndexDTO: Decodable, Sendable {
     var z: Int
     var x: Int
     var y: Int
+
+    var coordinate: SlippyTileCoordinate { SlippyTileCoordinate(z: z, x: x, y: y) }
 }
 
 struct APITileResponseDTO: Decodable, Sendable {
@@ -229,6 +222,48 @@ struct APITileResponseDTO: Decodable, Sendable {
     var has_more: Bool
 }
 
+struct APIMapStatusDTO: Decodable, Sendable {
+    var map: Versions?
+
+    struct Versions: Decodable, Sendable {
+        var catalog_version: String
+        var fill_version: String
+    }
+}
+
+struct APIVersionedMapTileDTO: Decodable, Sendable {
+    var version: String
+    var tile: APITileIndexDTO
+    var groups: [Group]
+
+    struct Group: Decodable, Sendable {
+        var materials: [String: Material]
+        var locations: [APILocationDTO]
+    }
+
+    struct Material: Decodable, Sendable {
+        var name: String
+        var color: String?
+    }
+}
+
+struct APIFillTileDTO: Decodable, Sendable {
+    var version: String
+    var tile: APITileIndexDTO
+    var locations: [Location]
+
+    struct Location: Decodable, Sendable {
+        var id: String
+        var readings: [Reading]
+    }
+
+    struct Reading: Decodable, Sendable {
+        var id: String
+        var percent_full: Int
+        var recorded_at: Date
+    }
+}
+
 struct APICommunityEventsDTO: Decodable, Sendable {
     var as_of: Date?
     var events: [APICommunityEventDTO]
@@ -237,11 +272,7 @@ struct APICommunityEventsDTO: Decodable, Sendable {
 struct APILocationIDBatchDTO: Decodable, Sendable {
     var locations: [APILocationDTO]
     var missing: [FlexibleIdentifier]
-}
-
-struct APIActiveIssueDTO: Decodable, Sendable {
-    var issue: String
-    var reported_at: Date
+    var replaced_by: [String: String]?
 }
 
 struct FlexibleNumber: Decodable, Sendable {
@@ -268,9 +299,8 @@ struct FlexibleNumber: Decodable, Sendable {
 enum APILocationMapper {
     static func page(from dto: APILocationsPageDTO, coverageNote: String? = nil) -> LocationSyncPage {
         LocationSyncPage(
-            locations: dto.locations.compactMap(location(from:)),
+            locations: dto.locations.compactMap { location(from: $0) },
             communityEvents: dto.community_events.compactMap(event(from:)),
-            removedIDs: dto.removed_ids.map(\.rawValue),
             isCompleteReplacement: dto.is_complete_replacement,
             isFixtureData: dto.is_fixture_data,
             hasMore: dto.has_more,
@@ -371,7 +401,7 @@ enum APILocationMapper {
             maxLongitude: dto.bbox[2]
         )
         guard bounds.isValid else { return nil }
-        let locations = dto.locations.compactMap(location(from:))
+        let locations = dto.locations.compactMap { location(from: $0) }
         guard locations.count == dto.locations.count else { return nil }
         let page = LocationSyncPage(
             locations: locations,
@@ -383,7 +413,7 @@ enum APILocationMapper {
             syncToken: syncToken
         )
         return TilePage(
-            tile: SlippyTileCoordinate(z: dto.tile.z, x: dto.tile.x, y: dto.tile.y),
+            tile: dto.tile.coordinate,
             bounds: bounds,
             page: page
         )
@@ -394,15 +424,20 @@ enum APILocationMapper {
     }
 
     static func idBatch(from dto: APILocationIDBatchDTO) -> LocationIDBatch? {
-        let locations = dto.locations.compactMap(location(from:))
+        let locations = dto.locations.compactMap { location(from: $0) }
         guard locations.count == dto.locations.count else { return nil }
-        return LocationIDBatch(locations: locations, missing: dto.missing.map(\.rawValue))
+        return LocationIDBatch(
+            locations: locations,
+            missing: dto.missing.map(\.rawValue),
+            replacedBy: dto.replaced_by ?? [:]
+        )
     }
 
-    static func location(from dto: APILocationDTO) -> Ecoponto? {
+    static func location(
+        from dto: APILocationDTO, materials: [String: APIVersionedMapTileDTO.Material] = [:]
+    ) -> Ecoponto? {
         let coordinate = Coordinate(latitude: dto.latitude, longitude: dto.longitude)
         guard coordinate.isValid else { return nil }
-        let provenanceLabel = DataProvenance.userFacingLabel(from: dto.provenance.label) ?? ""
         return Ecoponto(
             id: dto.id.rawValue,
             concessionaireID: UpstreamParsing.absentIfBlank(dto.concessionaire_id?.rawValue),
@@ -413,13 +448,12 @@ enum APILocationMapper {
             locality: placeholderToNil(dto.locality),
             address: placeholderToNil(dto.address),
             locationDescription: placeholderToNil(dto.location_description),
-            containers: dto.containers.map(container(from:)),
-            provenance: DataProvenance(label: provenanceLabel)
+            containers: dto.containers.map { container(from: $0, material: materials[$0.waste_type_id.rawValue]) }
         )
     }
 
-    static func container(from dto: APIContainerDTO) -> Container {
-        let name = UpstreamParsing.absentIfBlank(dto.waste_name) ?? "Categoria \(dto.waste_type_id.rawValue)"
+    static func container(from dto: APIContainerDTO, material: APIVersionedMapTileDTO.Material?) -> Container {
+        let name = UpstreamParsing.absentIfBlank(dto.waste_name ?? material?.name) ?? "Categoria \(dto.waste_type_id.rawValue)"
         let fill: FillReading?
         if let raw = dto.fill, let percent = raw.percent_full.intValue, (0...100).contains(percent) {
             fill = FillReading(percentFull: percent, recordedAt: raw.recorded_at)
@@ -429,7 +463,7 @@ enum APILocationMapper {
         return Container(
             id: dto.id.rawValue,
             category: WasteCategory(id: WasteCategory.ID(dto.waste_type_id.rawValue), name: name),
-            colorToken: UpstreamParsing.absentIfBlank(dto.color_token),
+            colorToken: UpstreamParsing.absentIfBlank(dto.color_token ?? material?.color),
             volumeLitres: dto.volume_litres?.intValue.flatMap { $0 > 0 ? $0 : nil },
             typeDescription: placeholderToNil(dto.type_description),
             code: UpstreamParsing.absentIfBlank(dto.code?.rawValue),

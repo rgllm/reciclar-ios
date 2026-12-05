@@ -411,15 +411,6 @@ final class StoreCaptureTests: XCTestCase {
         XCTAssertFalse(callout.exists, "a Sem leitura label is visible")
     }
 
-    private func assertNoOperatorProvenance() {
-        for name in ["Resulima", "Linha da Reciclagem"] {
-            let match = app.descendants(matching: .any).matching(
-                NSPredicate(format: "label CONTAINS %@", name)
-            ).firstMatch
-            XCTAssertFalse(match.exists, "\(name) is visible")
-        }
-    }
-
     private func dumpScreen(_ name: String) {
         let shot = XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: shot)
@@ -431,7 +422,6 @@ final class StoreCaptureTests: XCTestCase {
 
     private func capture(_ name: String) {
         assertNoSemLeituraCallout()
-        assertNoOperatorProvenance()
         let shot = XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: shot)
         attachment.name = name

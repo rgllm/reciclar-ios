@@ -8,7 +8,7 @@ Production base URL:
 https://ecopontos-api.rgllm.workers.dev
 ```
 
-OpenAPI 3.1 is `GET /` (alias `GET /openapi.json`) on that host.
+OpenAPI 3.1 is `GET /` (alias `GET /openapi.json`) on that host. This document matches API `0.5.0`.
 
 Do not treat `MockReciclarClient` or the fixtures as production coverage.
 
@@ -18,7 +18,7 @@ Do not treat `MockReciclarClient` or the fixtures as production coverage.
 - A debug build may set `ECOPONTOS_API_BASE` to another base URL. Release uses production.
 - Prefer HTTPS. Map reads and community reports do not send an API key.
 - Every request sends `X-Reciclar-Version` from `CFBundleShortVersionString` and `CFBundleVersion`, for example `1.1.0 (6)`. The client does not set `User-Agent`.
-- GET requests use the URLSession protocol cache so `Cache-Control` and `ETag` / `304` can be reused. The map also skips a request while a tile or event viewport is younger than 15 minutes.
+- GET requests use the URLSession protocol cache so `Cache-Control` and `ETag` / `304` can be reused. The map checks available versions every 15 minutes and reuses matching tiles from disk.
 - The sorting guide stays on the device. Do not send catalogue queries to the API.
 
 ## Endpoints the app uses
@@ -27,24 +27,26 @@ Do not treat `MockReciclarClient` or the fixtures as production coverage.
 | --- | --- | --- |
 | `GET` | `/v1/health` | Optional reachability probe |
 | `GET` | `/v1/stats` | Coverage aggregates for Estatísticas |
-| `GET` | `/v1/tiles/11/{x}/{y}` | Slippy-map tile for the visible zone. The only accepted zoom is `MapTilePolicy.zoom` (11). `Cache-Control: public, max-age=300, stale-while-revalidate=3600`, `ETag`, `304` on `If-None-Match`. No community events. `404` falls back to the bbox query. |
+| `GET` | `/v1/sync` | Current `map.catalog_version` and `map.fill_version` when versioned tiles are available. |
+| `GET` | `/v2/tiles/{version}/11/{x}/{y}` | Complete catalog tile at `catalog_version`. `max-age=31536000, immutable`, ETag. |
+| `GET` | `/v2/fill/{version}/11/{x}/{y}` | Fill readings at `fill_version`. `max-age=60`, ETag. |
+| `GET` | `/v1/tiles/11/{x}/{y}` | Paginated fallback before versioned tiles are available. |
 | `GET` | `/v1/community-events?bbox=` | Reports and resolutions inside the viewport. `max-age=60`. |
 | `GET` | `/v1/locations?bbox=` | Viewport fallback when a tile returns `404`. Follow `cursor` until `has_more` is false. The page includes community events. |
-| `GET` | `/v1/locations?ids=` | Up to 50 favourite ids. Body is `{ locations, missing }`. |
+| `GET` | `/v1/locations?ids=` | Up to 50 favourite ids. Body is `{ locations, missing, replaced_by? }`. |
 | `GET` | `/v1/locations/{id}` | Single location |
 | `POST` | `/v1/locations/{id}/reports` | Community issue report |
 | `POST` | `/v1/locations/{id}/reports/{category}/resolve` | Resolve one issue category |
 
-The app does not call `GET /v1/sync`, full snapshot pages, or `updated_since` deltas.
+The app uses viewport endpoints and the sync manifest. Full snapshot pages and `updated_since` deltas remain available for other clients.
 
 ### Area cache
 
-1. The map loads the z=11 tiles covering the visible zone and follows each tile's cursor until the page is complete. Community reports come from `GET /v1/community-events?bbox=`.
-2. A tile `404` marks tiles unavailable for the freshness window and falls back to `GET /v1/locations?bbox=` for that viewport. A bbox page must include `scope.kind = area` and the same bbox. Reject `is_complete_replacement`. That fallback already includes community events, so it does not also call `community-events`.
-3. A covered tile and an event viewport younger than 15 minutes are reused. Manual refresh is Filtros → `Atualizar dados`.
-4. If `is_fixture_data` is true, label the UI as non-production. Production responses set it to `false`.
-
-Page size is server-controlled. Follow `next_cursor` / `has_more`.
+1. Read `/v1/sync` and fetch the visible z=11 tiles concurrently. Catalog and fill tiles have independent versions. Reuse an unchanged catalog tile when only the fill version changes. Fetch community reports from `GET /v1/community-events?bbox=`.
+2. Each catalog group contains compact locations and a material dictionary keyed by waste type id. When a name or color is missing on a container, read it from that group's dictionary. For each point, join readings by the point and container ids. A new fill response replaces the previous readings for that tile.
+3. For an expired version, refresh the manifest and retry the viewport once. If versioned tiles are unavailable, load v1 tiles. For a v1 tile `404`, fall back to the bbox feed and use its included events.
+4. Follow v1 cursors until `has_more` is false. A bbox page can be empty before the end. Require `scope.kind = area`, the requested bbox, and `is_complete_replacement = false`. An expired cursor restarts its tile or bbox once.
+5. The app persists tile versions with the disk cache and uses a separate 15-minute interval for community events. Manual refresh is Filtros → `Atualizar dados`. Display the fixture banner for non-production fixture data.
 
 ### Refresh
 
@@ -59,7 +61,7 @@ Page size is server-controlled. Follow `next_cursor` / `has_more`.
 
 `GET /v1/stats` includes `coverage_note`. Do not claim full Portugal coverage. Geography constants (`area_km2`, `road_km`) are Portugal-wide and exist for the density rows. Show the coverage note with them.
 
-Fill-derived stats (`with_space_available`, usable readings) follow `fill_evaluated_at`. They are omitted when that field is absent. Community issue counts expire after one week.
+Fill-derived stats (`with_space_available`, usable readings) follow `fill_evaluated_at`. The API reevaluates the age of published readings to the minute. They are omitted when that field is absent. Community issue counts expire after one week.
 
 ## JSON → domain mapping
 
@@ -78,10 +80,11 @@ Wire format is snake_case JSON. Map it into `ReciclarCore` models. Omit absent o
 | `locality` | `locality` |
 | `address` | `address` |
 | `location_description` | `locationDescription` |
-| `provenance.label` | `provenance.label` |
 | `containers[]` | `containers` |
 | `active_issues[]` | Prefer `CommunityIssuePolicy` from `community_events`. `active_issues` is already filtered server-side |
 | `updated_at` | Catalog update time, not fill freshness |
+
+The v1 location schema keeps an empty `provenance.label` for iOS 1.0. Versioned catalog tiles omit it, along with `updated_at`, `active_issues`, `concessionaire_id` and inline fill readings.
 
 Validate coordinates before accepting a row. Do not invent a replacement for an invalid point.
 
@@ -134,7 +137,6 @@ Accepted aliases on write: `rubbishOutsideContainers`, `vandalised`. Prefer the 
 | `is_fixture_data` | Non-production banner |
 | `has_more` / `next_cursor` | Pagination |
 | `locations` | Upserts |
-| `removed_ids` | Delete from the cache. Favourites keep the id and show the data as unavailable |
 | `community_events` | Merge by event `id`. A resolution wins over an older cached report of that category |
 | `scope.kind` | Area pages must be `area` |
 
@@ -162,7 +164,7 @@ The path carries the collection-point id. Resolve also carries the category. The
 }
 ```
 
-There is no `installation_id`, no install-id header, and no `evidence` (`latitude`, `longitude`, `horizontal_accuracy_meters`, `recorded_at`). The user's GPS fix is not a query parameter. Map reads name the visible map region: `GET /v1/tiles/11/{x}/{y}`, with `GET /v1/locations?bbox=` only when a tile returns `404`, and `GET /v1/community-events?bbox=` for events in that region.
+There is no `installation_id`, no install-id header, and no `evidence` (`latitude`, `longitude`, `horizontal_accuracy_meters`, `recorded_at`). The user's GPS fix is not a query parameter. The map and community feeds use the visible tile or viewport.
 
 Launch deletes a legacy Keychain item (`service` `pt.ecopontos.app`, `account` `installation-id`) and the UserDefaults keys `installation-id`, `installationId`, and `installation_id`. The app does not create a replacement.
 
@@ -184,7 +186,7 @@ Re-evaluate whenever the UI renders:
 - Store favourite ids separately from the location cache (`FavouritesStore`).
 - Refreshing the API cache must not erase favourites.
 - Resolve favourite details from the location snapshot when present.
-- If an id is in `removed_ids` or missing after a refresh, keep the favourite and show the data as unavailable.
+- When the batch returns an id in `missing`, keep the favourite and show the data as unavailable.
 
 ## Error mapping
 
@@ -194,9 +196,10 @@ Re-evaluate whenever the UI renders:
 | 401 | `unauthorized` | Should not happen for these routes |
 | 403 | `proximity` | Explain the proximity requirement in `pt-PT` and offer retry |
 | 404 | `not_found` | Location unavailable |
-| 410 | `gone` | Favourite or detail: removed from the catalog |
+| 409 | `area_version_expired` | Reload the manifest for versioned tiles, or restart the v1 cursor, once |
+| 410 | `gone` | Favourite or detail: removed from the catalog. `removed_at` is ignored |
 | 429 | `rate_limited` | Reports and resolutions show `Fizeste muitos reportes. Tenta mais tarde.` Other routes show the server `message`. Back off from 30 s up to 5 min, and at least `Retry-After`. Keep the draft and the last cache. |
-| 503 | `area_unavailable` | Same backoff, honouring `Retry-After`. Retry that viewport. Do not replace it with a global snapshot. |
+| 503 | `area_unavailable`, `catalog_unavailable`, `stats_unavailable` | Same backoff, honouring `Retry-After`. Retry that viewport. Do not replace it with a global snapshot. |
 | 5xx / transport | — | Keep the cache. Retry with the same backoff |
 
 Prefer the server `message` for user-visible failures. It is already `pt-PT`.
@@ -205,6 +208,4 @@ Prefer the server `message` for user-visible failures. It is already `pt-PT`.
 
 The API identifies an ecoponto with an opaque string. The app stores and compares that string. It does not read an operator or a source id out of it.
 
-A retired id is exactly three non-empty colon-separated parts. Public ids are not in that shape. Favourite refresh never sends a retired id to `GET /v1/locations?ids=`, because one retired id makes the API reject the whole batch. An unmatched retired favourite stays saved and keeps its cached detail. A favourite whose id is missing from the latest refresh stays saved and is shown as unavailable data.
-
-When a refresh contains exactly one retired location and exactly one other location at the same coordinate (about a tenth of a metre), the app retargets the cache to the new id, moves community events with it, and keeps the pair until favourites adopt the new id. Ambiguous coordinates are left unchanged. The client cannot derive the new id by itself.
+Saved legacy ids can be sent in the same batch as public ids. The API returns a canonical id in `replaced_by` when it can resolve a legacy id. The app updates the favourite, its cached detail and community events, and keeps the rename until favourites adopt it. Unresolved ids in `missing` stay saved.

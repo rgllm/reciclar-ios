@@ -91,7 +91,7 @@ struct LocationDetailSheet: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Contentores").font(.headline)
                 Spacer()
-                Text("\(location.containers.count) contentores")
+                Text(MapPinPresentation.containerCountText(for: location))
                     .font(.caption).foregroundStyle(.secondary)
             }
             VStack(spacing: 0) {
@@ -223,9 +223,6 @@ struct LocationDetailSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Sobre este ecoponto", systemImage: "info.circle").font(.headline)
             VStack(alignment: .leading, spacing: 10) {
-                if let provenance = location.provenance.userFacingLabel {
-                    Text(provenance)
-                }
                 Text(location.coordinate.displayString)
                     .textSelection(.enabled)
                     .accessibilityIdentifier("ecoponto-coordinates:\(coordinateToken)")

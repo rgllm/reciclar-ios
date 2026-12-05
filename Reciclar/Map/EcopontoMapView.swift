@@ -338,6 +338,11 @@ final class EcopontoMarkerView: MKAnnotationView {
         isAccessibilityElement = true
         accessibilityTraits = [.button]
         build()
+        registerForTraitChanges(
+            [UITraitPreferredContentSizeCategory.self, UITraitDisplayScale.self, UITraitUserInterfaceStyle.self]
+        ) { (view: Self, _) in
+            view.applyTraits()
+        }
     }
 
     required init?(coder: NSCoder) {
@@ -362,7 +367,7 @@ final class EcopontoMarkerView: MKAnnotationView {
         guard lastLocation != location || lastStatus != status else { return }
         lastLocation = location
         lastStatus = status
-        countLabel.text = "\(MapPinPresentation.containerCount(for: location))"
+        countLabel.text = "\(location.containers.count)"
         captionContainer.isHidden = !status.showsMapCaption
         if status.showsMapCaption {
             captionLabel.text = status.portugueseLabel
@@ -434,8 +439,7 @@ final class EcopontoMarkerView: MKAnnotationView {
         pinView.addSubview(countLabel)
     }
 
-    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
-        super.traitCollectionDidChange(previousTraitCollection)
+    private func applyTraits() {
         captionLabel.font = Self.captionFont
         countLabel.font = Self.countFont
         captionContainer.layer.borderWidth = 1 / max(traitCollection.displayScale, 1)

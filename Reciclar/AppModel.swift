@@ -2,6 +2,7 @@ import CoreLocation
 import ReciclarCore
 import Foundation
 import MapKit
+import OSLog
 import SwiftUI
 
 enum AppTab: Hashable {
@@ -13,6 +14,8 @@ enum AppTab: Hashable {
 @MainActor
 @Observable
 final class AppModel {
+    private static let logger = Logger(subsystem: "com.rgllm.reciclar", category: "Area")
+
     var selectedTab: AppTab = .map {
         didSet {
             if selectedTab != oldValue { restartFreshnessTracking() }
@@ -281,6 +284,10 @@ final class AppModel {
             catch {
                 await adoptIdentityRenames()
                 guard generation == viewportGeneration else { return }
+                await applySnapshot(fitIfNeeded: false)
+                guard generation == viewportGeneration else { return }
+                areaComplete = await dependencies.repository.isCovered(requiredBounds)
+                Self.logger.error("Area refresh failed: \(String(describing: error), privacy: .public)")
                 let apiMessage = (error as? ReciclarAPIError)?.userMessage
                 lastRefreshError = apiMessage ?? "Não foi possível atualizar esta zona. A informação guardada continua disponível."
                 status = .failed(lastRefreshError!)

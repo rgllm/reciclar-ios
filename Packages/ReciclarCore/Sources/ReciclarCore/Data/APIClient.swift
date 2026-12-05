@@ -12,6 +12,18 @@ public struct TilePage: Sendable {
     }
 }
 
+public struct MapVersions: Codable, Hashable, Sendable {
+    public var catalog: String
+    public var fill: String
+
+    public init(catalog: String, fill: String) {
+        self.catalog = catalog
+        self.fill = fill
+    }
+}
+
+public typealias TileReadings = [String: [String: FillReading]]
+
 public struct CommunityEventsPage: Sendable {
     public var asOf: Date?
     public var events: [CommunityEvent]
@@ -25,10 +37,12 @@ public struct CommunityEventsPage: Sendable {
 public struct LocationIDBatch: Sendable {
     public var locations: [Ecoponto]
     public var missing: [String]
+    public var replacedBy: [String: String]
 
-    public init(locations: [Ecoponto], missing: [String]) {
+    public init(locations: [Ecoponto], missing: [String], replacedBy: [String: String] = [:]) {
         self.locations = locations
         self.missing = missing
+        self.replacedBy = replacedBy
     }
 }
 
@@ -36,6 +50,9 @@ public protocol ReciclarAPIClient: Sendable {
     func fetchStats() async throws -> CatalogStatistics
     func fetchArea(bounds: GeographicBounds, cursor: String?) async throws -> AreaPage
     func fetchTile(_ tile: SlippyTileCoordinate, cursor: String?) async throws -> TilePage
+    func fetchMapVersions(force: Bool) async throws -> MapVersions?
+    func fetchMapTile(_ tile: SlippyTileCoordinate, version: String) async throws -> [Ecoponto]
+    func fetchFillTile(_ tile: SlippyTileCoordinate, version: String) async throws -> TileReadings
     func fetchCommunityEvents(bounds: GeographicBounds) async throws -> CommunityEventsPage
     func fetchLocations(ids: [String]) async throws -> LocationIDBatch
     func fetchLocation(id: String) async throws -> LocationDetailResponse
@@ -52,12 +69,15 @@ public actor MockReciclarClient: ReciclarAPIClient {
     public var tilePages: [String: [LocationSyncPage]] = [:]
     public var goneIDs: Set<String> = []
     public var extraLocations: [String: Ecoponto] = [:]
+    public var replacedIDs: [String: String] = [:]
     public var snapshotCalls = 0
     public var tileCalls = 0
     public var eventCalls = 0
     public var idBatchCalls: [[String]] = []
     public var scriptedEvents: [CommunityEvent] = []
     public var nextError: ReciclarAPIError?
+    /// Follow-up pages (cursor set) that answer 409 `area_version_expired` before serving.
+    public var expiredCursorPages = 0
     private var extraEvents: [CommunityEvent] = []
     private let clock: @Sendable () -> Date
 
@@ -73,6 +93,7 @@ public actor MockReciclarClient: ReciclarAPIClient {
     public func fetchArea(bounds: GeographicBounds, cursor: String?) async throws -> AreaPage {
         snapshotCalls += 1
         try checkFetch()
+        try expireCursor(cursor)
         var result: LocationSyncPage
         if let pages {
             result = page(from: pages, cursor: cursor, fallbackToken: "mock-token")
@@ -87,6 +108,7 @@ public actor MockReciclarClient: ReciclarAPIClient {
     public func fetchTile(_ tile: SlippyTileCoordinate, cursor: String?) async throws -> TilePage {
         tileCalls += 1
         try consumeScriptedFailure()
+        try expireCursor(cursor)
         let source: [LocationSyncPage]
         if let scripted = tilePages[tile.cacheKey] {
             source = scripted
@@ -119,22 +141,26 @@ public actor MockReciclarClient: ReciclarAPIClient {
         let fixtures = DevelopmentFixtures.snapshot(at: clock(), extraEvents: extraEvents)
         var locations: [Ecoponto] = []
         var missing: [String] = []
-        for id in ids {
+        var replacedBy: [String: String] = [:]
+        for requested in ids {
+            let id = replacedIDs[requested] ?? requested
             if goneIDs.contains(id) {
-                missing.append(id)
+                missing.append(requested)
                 continue
             }
             if let extra = extraLocations[id] {
                 locations.append(extra)
+                if id != requested { replacedBy[requested] = id }
                 continue
             }
             if let location = fixtures.location(id: id) {
                 locations.append(location)
+                if id != requested { replacedBy[requested] = id }
             } else {
-                missing.append(id)
+                missing.append(requested)
             }
         }
-        return LocationIDBatch(locations: locations, missing: missing)
+        return LocationIDBatch(locations: locations, missing: missing, replacedBy: replacedBy)
     }
 
     public func fetchLocation(id: String) async throws -> LocationDetailResponse {
@@ -176,6 +202,12 @@ public actor MockReciclarClient: ReciclarAPIClient {
             failNextFetch = false
             throw ReciclarAPIError.unavailable
         }
+    }
+
+    private func expireCursor(_ cursor: String?) throws {
+        guard cursor != nil, expiredCursorPages > 0 else { return }
+        expiredCursorPages -= 1
+        throw ReciclarAPIError.areaVersionExpired
     }
 
     private func consumeScriptedFailure() throws {
@@ -245,6 +277,16 @@ public extension ReciclarAPIClient {
     func fetchTile(_ tile: SlippyTileCoordinate, cursor: String?) async throws -> TilePage {
         _ = (tile, cursor)
         throw ReciclarAPIError.unavailable
+    }
+
+    func fetchMapVersions(force: Bool) async throws -> MapVersions? { nil }
+
+    func fetchMapTile(_ tile: SlippyTileCoordinate, version: String) async throws -> [Ecoponto] {
+        throw ReciclarAPIError.notFound
+    }
+
+    func fetchFillTile(_ tile: SlippyTileCoordinate, version: String) async throws -> TileReadings {
+        throw ReciclarAPIError.notFound
     }
 
     func fetchCommunityEvents(bounds: GeographicBounds) async throws -> CommunityEventsPage {

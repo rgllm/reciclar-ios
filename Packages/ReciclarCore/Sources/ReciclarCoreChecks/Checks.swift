@@ -27,7 +27,7 @@ enum ReciclarCoreChecks {
 
         do {
             let data = try FixtureResource.sampleLocationPayloadJSON()
-            let result = try LocationNormalizer.decode(from: data, provenance: .developmentFixture)
+            let result = try LocationNormalizer.decode(from: data)
             let location = result.locations[0]
             expect(location.id == "SYN-1001", "idlocal kept as string")
             expect(location.concessionaireID == "OP-7", "concessionaire kept as string")
@@ -42,8 +42,6 @@ enum ReciclarCoreChecks {
             expect(location.containers[0].volumeLitres == 2500, "volume parsed")
             expect(location.containers[0].fillReading?.percentFull == 25, "percent parsed")
             expect(location.containers[2].fillReading == nil, "malformed percent is not zero")
-            expect(DataProvenance.userFacingLabel(from: "Catálogo / Operador Alfa") == "Operador Alfa", "provenance keeps operator")
-            expect(DataProvenance.userFacingLabel(from: "   ") == nil, "blank provenance is hidden")
 
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = TimeZone(identifier: "Europe/Lisbon")!
@@ -61,7 +59,7 @@ enum ReciclarCoreChecks {
             let json = """
             {"idlocal":"9","latitude":41.5,"longitude":-8.4,"Containers":[{"idcontainer_sensor":"x","idwaste_type":"99","waste_desc":"Fluxo novo"}]}
             """.data(using: .utf8)!
-            let location = try LocationNormalizer.decode(from: json, provenance: .developmentFixture).locations[0]
+            let location = try LocationNormalizer.decode(from: json).locations[0]
             expect(location.containers[0].category.id.rawValue == "99", "unknown category id")
             expect(location.containers[0].category.name == "Fluxo novo", "unknown category name")
         } catch {
@@ -73,7 +71,7 @@ enum ReciclarCoreChecks {
             let json = """
             [{"idlocal":"a","latitude":41.5,"longitude":-8.4,"Containers":[{"idcontainer_sensor":"1","idwaste_type":"2"}]},{"idlocal":"a","latitude":41.6,"longitude":-8.5,"Containers":[{"idcontainer_sensor":"2","idwaste_type":"3"}]}]
             """.data(using: .utf8)!
-            let result = try LocationNormalizer.decode(from: json, provenance: .developmentFixture)
+            let result = try LocationNormalizer.decode(from: json)
             expect(result.locations.count == 1, "duplicate id keeps first")
             expect(result.locations[0].coordinate.latitude == 41.5, "first coordinate kept")
         } catch {
@@ -85,7 +83,7 @@ enum ReciclarCoreChecks {
             let json = """
             {"idlocal":"bad","latitude":200,"longitude":-8.4,"Containers":[{"idcontainer_sensor":"1","idwaste_type":"2"}]}
             """.data(using: .utf8)!
-            let result = try LocationNormalizer.decode(from: json, provenance: .developmentFixture)
+            let result = try LocationNormalizer.decode(from: json)
             expect(result.locations.isEmpty, "invalid coordinates dropped")
         } catch {
             failures += 1
@@ -135,8 +133,7 @@ enum ReciclarCoreChecks {
             Ecoponto(
                 id: id,
                 coordinate: Coordinate(latitude: 41.5, longitude: -8.4),
-                containers: containers,
-                provenance: .developmentFixture
+                containers: containers
             )
         }
         let unknownLocation = place("no-reading", [Container(id: "c", category: WasteCategory.sampleGlass)])
@@ -222,8 +219,7 @@ enum ReciclarCoreChecks {
                 coordinate: freshnessCoordinate,
                 containers: readings.enumerated().map { index, reading in
                     Container(id: "c\(index)", category: .sampleGlass, fillReading: reading)
-                },
-                provenance: .developmentFixture
+                }
             )
         }
         let recorded = now.addingTimeInterval(-60)
@@ -551,8 +547,7 @@ enum ReciclarCoreChecks {
             coordinate: Coordinate(latitude: 41.55, longitude: -8.42),
             containers: [
                 Container(id: "c16", category: WasteCategory(id: WasteCategory.ID("16"), name: "Embalagens de Vidro")),
-            ],
-            provenance: .developmentFixture
+            ]
         )
         let streamFilter = LocationFilter(requiredTokens: [.stream(.glass)])
         expect(streamFilter.matches(liveGlass, at: now), "glass token matches sibling waste-type id")
@@ -564,7 +559,6 @@ enum ReciclarCoreChecks {
         do {
             let page = try decodeAPILocationPage(from: FixtureResource.sampleAPILocationsPageJSON())
             expect(page.locations.count == 2, "invalid coordinates dropped")
-            expect(page.removedIDs == ["gone-1"], "removed ids decoded")
             expect(page.hasMore && page.nextCursor != nil, "cursor preserved")
             expect(page.syncToken == "2026-09-07T13:43:03.818Z", "sync token")
             expect(!page.isFixtureData, "live page is not fixture")
@@ -582,8 +576,7 @@ enum ReciclarCoreChecks {
             Ecoponto(
                 id: "p-\(index)",
                 coordinate: Coordinate(latitude: 41.5 + Double(index) * 0.05, longitude: -8.4),
-                containers: [Container(id: "c-\(index)", category: WasteCategory.sampleGlass)],
-                provenance: .developmentFixture
+                containers: [Container(id: "c-\(index)", category: WasteCategory.sampleGlass)]
             )
         }
         let wide = MapPresentationPolicy.items(
@@ -681,8 +674,7 @@ enum ReciclarCoreChecks {
             "extra-fav": Ecoponto(
                 id: "extra-fav",
                 coordinate: Coordinate(latitude: 41.2, longitude: -8.5),
-                containers: [Container(id: "xf", category: WasteCategory.samplePaper)],
-                provenance: .developmentFixture
+                containers: [Container(id: "xf", category: WasteCategory.samplePaper)]
             )
         ])
         let favRepo = AreaRepository(client: favClient, store: InMemorySnapshotStore())
@@ -698,8 +690,9 @@ enum ReciclarCoreChecks {
             let detail = try decodeAPILocationDetail(from: detailJSON)
             expect(detail.location.id == "42", "detail id")
             expect(detail.location.address == nil, "detail n/a address omitted")
-            expect(detail.location.provenance.label == "Operador Beta", "provenance keeps the operator name")
             expect(detail.location.containers[0].volumeLitres == 2500, "volume from number")
+            let legacyCache = Data(#"{"id":"cached","coordinate":{"latitude":41.1,"longitude":-8.6},"containers":[],"provenance":{"label":"Catálogo / Operador"}}"#.utf8)
+            expect((try? JSONDecoder().decode(Ecoponto.self, from: legacyCache))?.id == "cached", "a cache written with provenance still loads")
             expect(detail.communityEvents.first?.issue == .rubbishOutsideContainers, "litter alias")
         } catch {
             failures += 1
@@ -803,6 +796,7 @@ extension MockReciclarClient {
     func setGoneIDs(_ value: Set<String>) { goneIDs = value }
     func setExtraLocations(_ value: [String: Ecoponto]) { extraLocations = value }
     func setNextError(_ value: ReciclarAPIError?) { nextError = value }
+    func setExpiredCursorPages(_ value: Int) { expiredCursorPages = value }
     func setScriptedEvents(_ value: [CommunityEvent]) { scriptedEvents = value }
 }
 
@@ -941,7 +935,6 @@ func runHTTPClientChecks(
         let area = try await client.fetchArea(bounds: areaBounds, cursor: "page-2")
         let urlString = StubURLProtocol.lock.withLock { StubURLProtocol.lastURL }
         expect(area.page.locations.count == 2, "http area decodes stub page")
-        expect(area.page.removedIDs == ["gone-1"], "http area keeps removed ids")
         expect(urlString.contains("bbox="), "area request sends bbox")
         expect(urlString.contains("cursor="), "area request sends cursor")
         let headers = StubURLProtocol.lock.withLock { StubURLProtocol.lastHeaders }
@@ -967,6 +960,21 @@ func runHTTPClientChecks(
     } catch {
         failures += 1
         FileHandle.standardError.write(Data("FAIL http invalid token \(error)\n".utf8))
+    }
+
+    do {
+        StubURLProtocol.lock.withLock {
+            StubURLProtocol.handler = { _ in
+                (409, Data(#"{"error":"area_version_expired","message":"O catálogo mudou. Atualize esta zona."}"#.utf8))
+            }
+        }
+        _ = try await client.fetchTile(SlippyTileCoordinate(z: 11, x: 972, y: 784), cursor: "t1:old:1")
+        expect(false, "expired area cursor should throw")
+    } catch let error as ReciclarAPIError {
+        expect(error == .areaVersionExpired, "maps area_version_expired")
+    } catch {
+        failures += 1
+        FileHandle.standardError.write(Data("FAIL http area version \(error)\n".utf8))
     }
 
     do {
@@ -1343,8 +1351,7 @@ func runStoreCaptureChecks(
             locality: "Barcelos",
             containers: (0..<containers).map { index in
                 Container(id: "\(id)-\(index)", category: .sampleGlass, fillReading: reading)
-            },
-            provenance: DataProvenance(label: "Linha da Reciclagem / Resulima")
+            }
         )
     }
 
@@ -1399,8 +1406,6 @@ func runStoreCaptureChecks(
         expect(byID.count == 3, "capture overlay keeps every location")
 
         let hidden = byID["missing-reading"]
-        expect(hidden?.provenance.userFacingLabel == nil, "blank capture provenance is hidden")
-        expect(hidden?.provenance.label.isEmpty == true, "capture provenance label is empty")
         expect(hidden?.containers.count == 2, "capture overlay keeps both containers")
         expect(
             hidden?.containers.compactMap(\.fillReading?.percentFull) == [76, 79],
@@ -1425,7 +1430,6 @@ func runStoreCaptureChecks(
 
         let kept = byID["fresh-reading"]?.containers.first
         expect(kept?.fillReading?.percentFull == 44, "a recent upstream reading is kept")
-        expect(byID["fresh-reading"]?.provenance.userFacingLabel == nil, "kept readings still hide the operator")
 
         let tile = SlippyMapTiles.tile(containing: barcelos, zoom: MapTilePolicy.zoom)
         let tilePage = try await client.fetchTile(tile, cursor: nil)
@@ -1433,10 +1437,6 @@ func runStoreCaptureChecks(
         expect(
             tilePage.page.locations.contains { $0.id == "capture-barcelos-01" },
             "the Barcelos capture tile serves the real centre point"
-        )
-        expect(
-            tilePage.page.locations.allSatisfy { $0.provenance.userFacingLabel == nil },
-            "tile capture hides the operator"
         )
         expect(
             tilePage.page.locations.allSatisfy { location in

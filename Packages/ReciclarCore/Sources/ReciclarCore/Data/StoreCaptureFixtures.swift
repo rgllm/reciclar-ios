@@ -1,6 +1,6 @@
 import Foundation
 
-/// Readings and provenance used only while capturing App Store screenshots.
+/// Readings used only while capturing App Store screenshots.
 /// Production responses are left unchanged. The app installs `StoreCaptureAPIClient`
 /// only when it is launched with `-StoreScreenshots`.
 public enum StoreCaptureFixtures {
@@ -48,21 +48,16 @@ public enum StoreCaptureFixtures {
                 parish: "Arcozelo",
                 locality: "Barcelos",
                 address: spot.address,
-                containers: containers,
-                provenance: hiddenProvenance
+                containers: containers
             )
         }
     }
-
-    /// Blank operator label. Build 1.1.0 hides the provenance line when the label is empty.
-    public static let hiddenProvenance = DataProvenance(label: "")
 
     /// Inside the 24-hour window, and never in the future.
     public static let readingAge: TimeInterval = 60 * 60
 
     public static func present(_ location: Ecoponto, now: Date) -> Ecoponto {
         var copy = location
-        copy.provenance = hiddenProvenance
         let recordedAt = now.addingTimeInterval(-readingAge)
         copy.containers = location.containers.enumerated().map { index, container in
             var container = container
