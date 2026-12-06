@@ -15,42 +15,116 @@ public protocol StatsPersisting: Sendable {
     func save(_ cache: CachedCatalogStatistics) async throws
 }
 
+/// Area cache on disk. `area-cache/index.json` holds everything except locations, which live in
+/// one file per map tile under `area-cache/locations/`. A save rewrites only the tile files whose
+/// locations changed, then the index. Caches from earlier builds are read once and removed after
+/// the first save in this format.
 public actor DiskSnapshotStore: SnapshotStore {
-    private let fileURL: URL
-    private var legacyFileURL: URL?
+    private static let legacyFileNames = ["area-cache.json", "location-cache.json"]
+    private let root: URL
+    private let locationsDirectory: URL
+    private let indexURL: URL
+    private let legacyFiles: [URL]
     private let encoder = JSONEncoder()
     private var pendingSnapshot: LocationSnapshot?
     private var flushWaiters: [CheckedContinuation<Void, Error>] = []
+    /// Tile files as last read or written. Nil when the disk state is unknown, so the next save rewrites all of them.
+    private var shards: [String: [Ecoponto]]?
+    private var legacyRemoved = false
 
-    public init(directory: URL, areaCache: Bool = false) {
-        fileURL = directory.appendingPathComponent(areaCache ? "area-cache.json" : "location-cache.json")
-        legacyFileURL = areaCache ? directory.appendingPathComponent("location-cache.json") : nil
+    public init(directory: URL) {
+        root = directory.appendingPathComponent("area-cache", isDirectory: true)
+        locationsDirectory = root.appendingPathComponent("locations", isDirectory: true)
+        indexURL = root.appendingPathComponent("index.json")
+        legacyFiles = Self.legacyFileNames.map { directory.appendingPathComponent($0) }
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = []
     }
 
     public func load() async throws -> LocationSnapshot? {
-        let primary = fileURL
-        let legacy = legacyFileURL
+        let index = indexURL
+        let locations = locationsDirectory
+        let legacy = legacyFiles
         // Decode off this actor. A MainActor caller waiting on load() must not
         // run JSONDecoder on the main thread before the map can draw.
-        return try await Task.detached(priority: .userInitiated) {
-            try Self.readSnapshot(primary: primary, legacy: legacy)
+        let result = try await Task.detached(priority: .userInitiated) {
+            try Self.read(index: index, locations: locations, legacy: legacy)
         }.value
+        shards = result?.shards
+        return result?.snapshot
     }
 
-    private static func readSnapshot(primary: URL, legacy: URL?) throws -> LocationSnapshot? {
+    private static func read(
+        index: URL,
+        locations: URL,
+        legacy: [URL]
+    ) throws -> (snapshot: LocationSnapshot, shards: [String: [Ecoponto]]?)? {
         let manager = FileManager()
-        let source = manager.fileExists(atPath: primary.path) ? primary : (legacy ?? primary)
-        guard manager.fileExists(atPath: source.path) else { return nil }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard manager.fileExists(atPath: index.path) else {
+            guard let file = legacy.first(where: { manager.fileExists(atPath: $0.path) }) else { return nil }
+            return (try decode(LocationSnapshot.self, from: file, decoder: decoder), nil)
+        }
+        var snapshot = try decode(LocationSnapshot.self, from: index, decoder: decoder)
+        var shards: [String: [Ecoponto]] = [:]
+        for file in (try? manager.contentsOfDirectory(at: locations, includingPropertiesForKeys: nil)) ?? []
+        where file.pathExtension == "json" {
+            // An unreadable tile file is dropped. The next refresh of that tile fetches it again.
+            guard let data = try? Data(contentsOf: file),
+                  let rows = try? decoder.decode([Ecoponto].self, from: data) else {
+                try? manager.removeItem(at: file)
+                continue
+            }
+            shards[file.deletingPathExtension().lastPathComponent] = rows
+        }
+        snapshot.locations = shards.values.flatMap { $0 }.sorted { $0.id < $1.id }
+        return (snapshot, shards)
+    }
+
+    private static func decode<T: Decodable>(_ type: T.Type, from file: URL, decoder: JSONDecoder) throws -> T {
         do {
-            let data = try Data(contentsOf: source)
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .iso8601
-            return try decoder.decode(LocationSnapshot.self, from: data)
+            return try decoder.decode(type, from: Data(contentsOf: file))
         } catch {
             throw CacheError.unreadable
         }
+    }
+
+    private static func shardKey(_ location: Ecoponto) -> String {
+        guard location.coordinate.isValid else { return "other" }
+        let tile = SlippyMapTiles.tile(containing: location.coordinate, zoom: MapTilePolicy.zoom)
+        return "\(tile.z)-\(tile.x)-\(tile.y)"
+    }
+
+    /// Changed tile files first, then the index, then removals, so a crash leaves at worst extra rows that the next commit prunes.
+    private func write(_ snapshot: LocationSnapshot) throws {
+        let grouped = Dictionary(grouping: snapshot.locations, by: Self.shardKey)
+        let previous = shards
+        shards = nil
+        for (key, rows) in grouped where previous?[key] != rows {
+            try FileStore.writeAtomically(try encoder.encode(rows), to: shardURL(key))
+        }
+        var index = snapshot
+        index.locations = []
+        try FileStore.writeAtomically(try encoder.encode(index), to: indexURL)
+        let onDisk = previous.map { Array($0.keys) } ?? listedShardKeys()
+        for key in onDisk where grouped[key] == nil {
+            try? FileManager.default.removeItem(at: shardURL(key))
+        }
+        shards = grouped
+        if !legacyRemoved {
+            for file in legacyFiles { try? FileManager.default.removeItem(at: file) }
+            legacyRemoved = true
+        }
+    }
+
+    private func shardURL(_ key: String) -> URL {
+        locationsDirectory.appendingPathComponent("\(key).json")
+    }
+
+    private func listedShardKeys() -> [String] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: locationsDirectory, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "json" }.map { $0.deletingPathExtension().lastPathComponent }
     }
 
     public func save(_ snapshot: LocationSnapshot) async throws {
@@ -75,7 +149,7 @@ public actor DiskSnapshotStore: SnapshotStore {
                 pendingSnapshot = nil
                 await Task.yield()
                 if pendingSnapshot != nil { continue }
-                try FileStore.writeAtomically(try encoder.encode(next), to: fileURL)
+                try write(next)
             }
             resumeFlush(nil)
         } catch {

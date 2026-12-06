@@ -23,7 +23,7 @@ struct AppDependencies: Sendable {
         return AppDependencies(
             repository: AreaRepository(
                 client: client,
-                store: DiskSnapshotStore(directory: support, areaCache: true),
+                store: DiskSnapshotStore(directory: support),
                 tileZoom: configuration.tileZoom
             ),
             stats: StatsRepository(

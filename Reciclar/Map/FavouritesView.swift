@@ -65,8 +65,6 @@ struct FavouritesView: View {
             ""
         case .pending:
             "Ainda estou a carregar os dados deste favorito."
-        case .unavailable:
-            "Os dados deste favorito não vieram na última atualização. Não assumo que o local tenha sido removido."
         case .removedFromSource:
             "Este ecoponto já não consta da fonte. O favorito ficou guardado neste aparelho."
         }

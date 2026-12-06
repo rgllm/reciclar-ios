@@ -69,7 +69,6 @@ struct APIWasteTypeDTO: Decodable, Sendable {
 
 struct APICatalogStatsDTO: Decodable, Sendable {
     var as_of: Date?
-    var sync_token: String?
     var is_fixture_data: Bool?
     var coverage_note: String
     var fill_note: String?
@@ -142,14 +141,11 @@ struct APIAreaScopeDTO: Decodable, Sendable {
 
 struct APILocationsPageDTO: Decodable, Sendable {
     var scope: APIAreaScopeDTO?
-    var as_of: Date?
     var sync_token: String?
-    var is_complete_replacement: Bool
     var is_fixture_data: Bool
     var has_more: Bool
     var next_cursor: String?
     var locations: [APILocationDTO]
-    var removed_ids: [FlexibleIdentifier]
     var community_events: [APICommunityEventDTO]
 }
 
@@ -266,18 +262,14 @@ struct FlexibleNumber: Decodable, Sendable {
 }
 
 enum APILocationMapper {
-    static func page(from dto: APILocationsPageDTO, coverageNote: String? = nil) -> LocationSyncPage {
-        LocationSyncPage(
+    static func page(from dto: APILocationsPageDTO) -> LocationPage {
+        LocationPage(
             locations: dto.locations.compactMap(location(from:)),
             communityEvents: dto.community_events.compactMap(event(from:)),
-            removedIDs: dto.removed_ids.map(\.rawValue),
-            isCompleteReplacement: dto.is_complete_replacement,
             isFixtureData: dto.is_fixture_data,
             hasMore: dto.has_more,
             nextCursor: dto.next_cursor,
-            syncToken: dto.sync_token,
-            asOf: dto.as_of,
-            coverageNote: coverageNote
+            version: dto.sync_token
         )
     }
 
@@ -294,7 +286,6 @@ enum APILocationMapper {
     static func statistics(from dto: APICatalogStatsDTO) -> CatalogStatistics {
         CatalogStatistics(
             asOf: dto.as_of,
-            syncToken: dto.sync_token,
             isFixtureData: dto.is_fixture_data ?? false,
             coverageNote: dto.coverage_note,
             fillNote: dto.fill_note,
@@ -373,14 +364,12 @@ enum APILocationMapper {
         guard bounds.isValid else { return nil }
         let locations = dto.locations.compactMap(location(from:))
         guard locations.count == dto.locations.count else { return nil }
-        let page = LocationSyncPage(
+        let page = LocationPage(
             locations: locations,
-            communityEvents: [],
-            isCompleteReplacement: false,
             isFixtureData: false,
             hasMore: dto.has_more,
             nextCursor: dto.next_cursor,
-            syncToken: syncToken
+            version: syncToken
         )
         return TilePage(
             tile: SlippyTileCoordinate(z: dto.tile.z, x: dto.tile.x, y: dto.tile.y),

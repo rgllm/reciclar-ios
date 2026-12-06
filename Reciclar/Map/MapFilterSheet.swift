@@ -60,16 +60,6 @@ struct MapFilterSheet: View {
                     }
                     .disabled(model.status == .refreshing || model.status == .loading)
                     .accessibilityHint("Atualiza os ecopontos e as observações guardados na app.")
-                    if let synced = model.snapshot.lastSuccessfulSync {
-                        Text("Última atualização na app \(PortugueseRelativeTime.phrase(from: synced, now: model.now)). Isto não é a data das leituras.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                    if let note = model.snapshot.coverageNote, !model.snapshot.isFixtureData {
-                        Text(note)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
                 }
 
                 Section {

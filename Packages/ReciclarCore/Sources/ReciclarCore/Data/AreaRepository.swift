@@ -31,8 +31,8 @@ public struct CachedArea: Codable, Hashable, Sendable {
 
 public struct AreaPage: Sendable {
     public var bounds: GeographicBounds
-    public var page: LocationSyncPage
-    public init(bounds: GeographicBounds, page: LocationSyncPage) { self.bounds = bounds; self.page = page }
+    public var page: LocationPage
+    public init(bounds: GeographicBounds, page: LocationPage) { self.bounds = bounds; self.page = page }
 }
 
 public actor AreaRepository {
@@ -201,8 +201,8 @@ public actor AreaRepository {
             let result = try await client.fetchArea(bounds: bounds, cursor: cursor)
             let page = result.page
             guard generation == requestGeneration else { throw CancellationError() }
-            guard result.bounds == bounds, !page.isCompleteReplacement,
-                  let version = page.syncToken, !version.isEmpty,
+            guard result.bounds == bounds,
+                  let version = page.version, !version.isEmpty,
                   token == nil || token == version,
                   page.locations.allSatisfy({ $0.coordinate.isValid && bounds.contains($0.coordinate) }) else {
                 throw ReciclarAPIError.invalidResponse
@@ -247,8 +247,6 @@ public actor AreaRepository {
             )
             next.locations = Array(all.values)
             next.isFixtureData = isFixture
-            next.syncToken = nil
-            next.lastSuccessfulSync = nil
             var estimated = CacheByteLedger.measure(next)
             while estimated.total > limit {
                 guard let oldest = next.cachedAreas.indices.filter({ !bounds.contains(next.cachedAreas[$0].bounds) })
@@ -282,7 +280,7 @@ public actor AreaRepository {
             let page = result.page
             guard generation == requestGeneration else { throw CancellationError() }
             guard result.tile == tile,
-                  let version = page.syncToken, !version.isEmpty,
+                  let version = page.version, !version.isEmpty,
                   token == nil || token == version,
                   page.locations.allSatisfy({ accepted($0, in: result.bounds, tile: tile) }) else {
                 throw ReciclarAPIError.invalidResponse
@@ -325,8 +323,6 @@ public actor AreaRepository {
             )
             next.locations = Array(all.values)
             next.isFixtureData = isFixture
-            next.syncToken = nil
-            next.lastSuccessfulSync = nil
             var estimated = CacheByteLedger.measure(next)
             while estimated.total > limit {
                 guard let oldest = next.cachedAreas.indices.filter({ next.cachedAreas[$0].tile != tile })
@@ -679,7 +675,7 @@ private struct CacheByteLedger {
 /// Approximate JSON size of a snapshot. Nil optionals are omitted, matching synthesized Codable.
 private enum CacheByteEstimate {
     static func total(of snapshot: LocationSnapshot) -> Int {
-        var fields: [(String, Int)] = [
+        let fields: [(String, Int)] = [
             ("cachedAreas", array(snapshot.cachedAreas.map(bytes(of:)))),
             ("locations", array(snapshot.locations.map(bytes(of:)))),
             ("communityEvents", array(snapshot.communityEvents.map(bytes(of:)))),
@@ -687,9 +683,6 @@ private enum CacheByteEstimate {
             ("isFixtureData", bool(snapshot.isFixtureData)),
             ("removedLocationIDs", array(snapshot.removedLocationIDs.map(string))),
         ]
-        if let value = snapshot.lastSuccessfulSync { fields.append(("lastSuccessfulSync", date(value))) }
-        if let value = snapshot.syncToken { fields.append(("syncToken", string(value))) }
-        if let value = snapshot.coverageNote { fields.append(("coverageNote", string(value))) }
         return object(fields)
     }
 

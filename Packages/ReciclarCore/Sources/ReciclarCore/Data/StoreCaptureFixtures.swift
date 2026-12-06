@@ -123,14 +123,7 @@ public struct StoreCaptureAPIClient: ReciclarAPIClient {
     public func fetchTile(_ tile: SlippyTileCoordinate, cursor: String?) async throws -> TilePage {
         let now = clock()
         let fixtures = StoreCaptureFixtures.locations(at: now).filter { tile.bounds.contains($0.coordinate) }
-        let page = LocationSyncPage(
-            locations: cursor == nil ? fixtures : [],
-            communityEvents: [],
-            isCompleteReplacement: false,
-            isFixtureData: false,
-            hasMore: false,
-            syncToken: "capture"
-        )
+        let page = LocationPage(locations: cursor == nil ? fixtures : [], isFixtureData: false, version: "capture")
         return TilePage(tile: tile, bounds: tile.bounds, page: page)
     }
 

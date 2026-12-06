@@ -9,9 +9,8 @@ func runAreaChecks() async -> [String] {
     let bounds = GeographicBounds(center: point, latitudeDelta: 0.03, longitudeDelta: 0.03)
     let inner = GeographicBounds(center: point, latitudeDelta: 0.01, longitudeDelta: 0.01)
     let location = Ecoponto(id: "one", coordinate: point, containers: [], provenance: .developmentFixture)
-    func page(_ rows: [Ecoponto], more: Bool = false, cursor: String? = nil, token: String = "v1") -> LocationSyncPage {
-        LocationSyncPage(locations: rows, communityEvents: [], isCompleteReplacement: false,
-                         isFixtureData: true, hasMore: more, nextCursor: cursor, syncToken: token)
+    func page(_ rows: [Ecoponto], more: Bool = false, cursor: String? = nil, token: String = "v1") -> LocationPage {
+        LocationPage(locations: rows, isFixtureData: true, hasMore: more, nextCursor: cursor, version: token)
     }
     let client = MockReciclarClient(clock: { now })
     let store = InMemorySnapshotStore()
@@ -20,7 +19,6 @@ func runAreaChecks() async -> [String] {
     do {
         try await repo.refreshArea(bounds, now: now)
         check(await repo.isCovered(inner), "area covers its inner viewport")
-        check(await repo.currentSnapshot().syncToken == nil, "area cannot establish global sync")
         let calls = await client.tileCalls
         let events = await client.eventCalls
         let revision = await repo.revision
@@ -65,19 +63,23 @@ func runAreaChecks() async -> [String] {
     } catch { failures.append("confirmed report must not prompt duplicate submission") }
     await store.setAreaFailSave(false)
 
-    // Migration retains the original file and cached timestamps until new persistence succeeds.
+    // A single-file cache from an earlier build is read as is, then removed once the tile files are written.
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: directory) }
     do {
-        let legacy = DiskSnapshotStore(directory: directory)
-        try await legacy.save(before)
-        let areaStore = DiskSnapshotStore(directory: directory, areaCache: true)
-        let imported = try await areaStore.load()
-        check(imported == before, "legacy cache imports without resetting timestamps")
+        let legacyFile = directory.appendingPathComponent("area-cache.json")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(before).write(to: legacyFile)
+        let areaStore = DiskSnapshotStore(directory: directory)
+        check(try await areaStore.load() == before, "legacy cache imports without resetting timestamps")
+        check(FileManager.default.fileExists(atPath: legacyFile.path), "legacy cache stays until a save succeeds")
         try await areaStore.save(before)
-        check(FileManager.default.fileExists(atPath: directory.appendingPathComponent("location-cache.json").path), "migration retains old cache")
-        check(try await areaStore.load() == before, "new area cache reloads")
-        check(try await areaStore.load()?.cachedAreas.contains { $0.tile != nil } == true, "tile identity survives cache reload")
+        check(!FileManager.default.fileExists(atPath: legacyFile.path), "legacy cache is removed after the first save")
+        let reloaded = try await DiskSnapshotStore(directory: directory).load()
+        check(reloaded == before, "new area cache reloads")
+        check(reloaded?.cachedAreas.contains { $0.tile != nil } == true, "tile identity survives cache reload")
     } catch { failures.append("disk migration: \(error)") }
 
     let backoffClient = MockReciclarClient(clock: { now })

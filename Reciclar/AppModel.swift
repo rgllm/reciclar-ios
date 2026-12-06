@@ -324,7 +324,6 @@ final class AppModel {
     func favouriteAvailability(_ id: String) -> FavouriteAvailability {
         if locationsByID[id] != nil { return .available }
         if snapshot.removedLocationIDs.contains(id) { return .removedFromSource }
-        if snapshot.hasCompletedSync { return .unavailable }
         return .pending
     }
 
@@ -570,7 +569,6 @@ final class AppModel {
 enum FavouriteAvailability: Equatable, Sendable {
     case available
     case pending
-    case unavailable
     case removedFromSource
 }
 

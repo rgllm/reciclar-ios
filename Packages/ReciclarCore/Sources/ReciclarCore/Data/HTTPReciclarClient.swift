@@ -306,7 +306,7 @@ enum RetryAfterParser {
     }
 }
 
-public func decodeAPILocationPage(from data: Data) throws -> LocationSyncPage {
+public func decodeAPILocationPage(from data: Data) throws -> LocationPage {
     let dto = try APIJSONCoding.decoder().decode(APILocationsPageDTO.self, from: data)
     return APILocationMapper.page(from: dto)
 }

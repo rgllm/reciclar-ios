@@ -230,9 +230,6 @@ struct LocationDetailSheet: View {
                     .textSelection(.enabled)
                     .accessibilityIdentifier("ecoponto-coordinates:\(coordinateToken)")
                     .accessibilityValue(coordinateToken)
-                if let synced = model.snapshot.lastSuccessfulSync {
-                    Text("Atualizado na app \(PortugueseRelativeTime.phrase(from: synced, now: model.now)).")
-                }
             }
             .font(.footnote)
             .foregroundStyle(.secondary)

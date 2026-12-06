@@ -564,9 +564,8 @@ enum ReciclarCoreChecks {
         do {
             let page = try decodeAPILocationPage(from: FixtureResource.sampleAPILocationsPageJSON())
             expect(page.locations.count == 2, "invalid coordinates dropped")
-            expect(page.removedIDs == ["gone-1"], "removed ids decoded")
             expect(page.hasMore && page.nextCursor != nil, "cursor preserved")
-            expect(page.syncToken == "2026-09-07T13:43:03.818Z", "sync token")
+            expect(page.version == "2026-09-07T13:43:03.818Z", "page version")
             expect(!page.isFixtureData, "live page is not fixture")
             expect(page.locations[0].containers[0].fillReading?.percentFull == 25, "fill percent")
             expect(page.locations[0].containers[1].fillReading?.percentFull == 0, "zero fill is not treated as missing")
@@ -639,36 +638,45 @@ enum ReciclarCoreChecks {
 
         let cacheDir = FileManager.default.temporaryDirectory.appendingPathComponent("ecopontos-cache-\(UUID().uuidString)", isDirectory: true)
         let disk = DiskSnapshotStore(directory: cacheDir)
+        var faraway = liveGlass
+        faraway.id = "faraway"
+        faraway.coordinate = Coordinate(latitude: 37.02, longitude: -7.93)
         let persisted = LocationSnapshot(
-            locations: [liveGlass],
+            locations: [faraway, liveGlass],
             communityEvents: [
                 CommunityEvent(id: "evt-1", ecopontoID: liveGlass.id, issue: .vandalised, kind: .report, serverTimestamp: now)
             ],
-            lastSuccessfulSync: now,
             isFixtureData: false,
-            syncToken: "2026-09-07T13:43:03Z",
-            removedLocationIDs: ["gone-1"],
-            coverageNote: "Cobertura limitada aos dados públicos de pontos de recolha. Não é cobertura nacional."
+            removedLocationIDs: ["gone-1"]
         )
         do {
             try await disk.save(persisted)
             let loaded = try await disk.load()
-            expect(loaded?.syncToken == "2026-09-07T13:43:03Z", "disk keeps sync token")
-            expect(loaded?.removedLocationIDs.contains("gone-1") == true, "disk keeps removed ids")
-            expect(loaded?.coverageNote?.contains("dados públicos") == true, "disk keeps coverage note")
-            expect(loaded?.isFixtureData == false, "disk keeps fixture flag")
+            expect(loaded == persisted, "disk round-trips the snapshot")
+            let shardDirectory = cacheDir.appendingPathComponent("area-cache/locations", isDirectory: true)
+            let shardFiles = try FileManager.default.contentsOfDirectory(at: shardDirectory, includingPropertiesForKeys: nil)
+            expect(shardFiles.count == 2, "locations in different tiles are stored in separate files")
+            let farawayKey = SlippyMapTiles.tile(containing: faraway.coordinate, zoom: MapTilePolicy.zoom)
+            let farawayFile = shardDirectory.appendingPathComponent("\(farawayKey.z)-\(farawayKey.x)-\(farawayKey.y).json")
+            let marker = Date(timeIntervalSince1970: 1_000_000)
+            try FileManager.default.setAttributes([.modificationDate: marker], ofItemAtPath: farawayFile.path)
             var opaque = liveGlass
             opaque.id = "rc_0123456789abcdef0123"
             var next = persisted
-            next.locations = [opaque]
+            next.locations = [faraway, opaque]
             next.communityEvents = [
                 CommunityEvent(id: "evt-opaque", ecopontoID: opaque.id, issue: .vandalised, kind: .report, serverTimestamp: now)
             ]
             try await disk.save(next)
-            let reloaded = try await disk.load()
-            expect(reloaded?.locations.first?.id == opaque.id, "opaque location id survives relaunch")
+            let untouched = try FileManager.default.attributesOfItem(atPath: farawayFile.path)[.modificationDate] as? Date
+            expect(untouched == marker, "a save leaves unchanged tile files alone")
+            let reloaded = try await DiskSnapshotStore(directory: cacheDir).load()
+            expect(reloaded?.locations.map(\.id) == ["faraway", opaque.id], "opaque location id survives relaunch")
             expect(reloaded?.communityEvents.first?.ecopontoID == opaque.id, "opaque event id survives relaunch")
-            expect(reloaded?.syncToken == next.syncToken, "opaque cache keeps the sync token")
+            next.locations = [opaque]
+            try await disk.save(next)
+            expect(!FileManager.default.fileExists(atPath: farawayFile.path), "an emptied tile file is removed")
+            expect(try await DiskSnapshotStore(directory: cacheDir).load() == next, "fresh store reads the pruned cache")
         } catch {
             failures += 1
             FileHandle.standardError.write(Data("FAIL disk cache \(error)\n".utf8))
@@ -776,7 +784,7 @@ enum ReciclarCoreChecks {
         """.data(using: .utf8)!
         do {
             let decoded = try JSONDecoder().decode(LocationSnapshot.self, from: oldCache)
-            expect(decoded.syncToken == nil && decoded.removedLocationIDs.isEmpty, "old cache decodes without new keys")
+            expect(decoded.removedLocationIDs.isEmpty && decoded.cachedAreas.isEmpty, "old cache decodes without new keys")
         } catch {
             failures += 1
             FileHandle.standardError.write(Data("FAIL old cache \(error)\n".utf8))
@@ -799,7 +807,7 @@ enum ReciclarCoreChecks {
 extension MockReciclarClient {
     func setFailNextFetch(_ value: Bool) { failNextFetch = value }
     func setFailNextSubmit(_ value: Bool) { failNextSubmit = value }
-    func setPages(_ value: [LocationSyncPage]?) { pages = value }
+    func setPages(_ value: [LocationPage]?) { pages = value }
     func setGoneIDs(_ value: Set<String>) { goneIDs = value }
     func setExtraLocations(_ value: [String: Ecoponto]) { extraLocations = value }
     func setNextError(_ value: ReciclarAPIError?) { nextError = value }
@@ -941,7 +949,6 @@ func runHTTPClientChecks(
         let area = try await client.fetchArea(bounds: areaBounds, cursor: "page-2")
         let urlString = StubURLProtocol.lock.withLock { StubURLProtocol.lastURL }
         expect(area.page.locations.count == 2, "http area decodes stub page")
-        expect(area.page.removedIDs == ["gone-1"], "http area keeps removed ids")
         expect(urlString.contains("bbox="), "area request sends bbox")
         expect(urlString.contains("cursor="), "area request sends cursor")
         let headers = StubURLProtocol.lock.withLock { StubURLProtocol.lastHeaders }
@@ -1381,20 +1388,14 @@ func runStoreCaptureChecks(
     let stalePlace = place("stale-reading", reading: stale)
     let freshPlace = place("fresh-reading", reading: fresh)
     let mock = MockReciclarClient(clock: { now })
-    let page = LocationSyncPage(
-        locations: [missing, stalePlace, freshPlace],
-        communityEvents: [],
-        isCompleteReplacement: false,
-        isFixtureData: false,
-        syncToken: "live-token"
-    )
+    let page = LocationPage(locations: [missing, stalePlace, freshPlace], isFixtureData: false, version: "live-token")
     await mock.setPages([page])
     let client = StoreCaptureAPIClient(upstream: mock, clock: { now })
 
     do {
         let area = try await client.fetchArea(bounds: bounds, cursor: nil)
         expect(!area.page.isFixtureData, "capture overlay does not mark the page as fixture data")
-        expect(area.page.syncToken == "live-token", "capture overlay keeps the upstream page")
+        expect(area.page.version == "live-token", "capture overlay keeps the upstream page")
         let byID = Dictionary(uniqueKeysWithValues: area.page.locations.map { ($0.id, $0) })
         expect(byID.count == 3, "capture overlay keeps every location")
 

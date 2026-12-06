@@ -234,12 +234,8 @@ public struct LocationSnapshot: Hashable, Sendable, Codable {
     public var cachedAreas: [CachedArea] = []
     public var locations: [Ecoponto]
     public var communityEvents: [CommunityEvent]
-    public var lastSuccessfulSync: Date?
     public var isFixtureData: Bool
-    /// Legacy sync cursor kept so older caches still decode. Area refresh clears it.
-    public var syncToken: String?
     public var removedLocationIDs: Set<String>
-    public var coverageNote: String?
     /// Viewports whose community events were fetched. Separate from tile coverage.
     public var communityEventAreas: [CachedArea] = []
     /// Retired location ids retargeted to the public id that shares their coordinate.
@@ -249,26 +245,18 @@ public struct LocationSnapshot: Hashable, Sendable, Codable {
     public init(
         locations: [Ecoponto] = [],
         communityEvents: [CommunityEvent] = [],
-        lastSuccessfulSync: Date? = nil,
         isFixtureData: Bool = false,
-        syncToken: String? = nil,
         removedLocationIDs: Set<String> = [],
-        coverageNote: String? = nil,
         communityEventAreas: [CachedArea] = [],
         identityRenames: [String: String] = [:]
     ) {
         self.locations = locations
         self.communityEvents = communityEvents
-        self.lastSuccessfulSync = lastSuccessfulSync
         self.isFixtureData = isFixtureData
-        self.syncToken = syncToken
         self.removedLocationIDs = removedLocationIDs
-        self.coverageNote = coverageNote
         self.communityEventAreas = communityEventAreas
         self.identityRenames = identityRenames
     }
-
-    public var hasCompletedSync: Bool { syncToken != nil }
 
     public func location(id: String) -> Ecoponto? {
         locations.first { $0.id == id }
@@ -278,11 +266,8 @@ public struct LocationSnapshot: Hashable, Sendable, Codable {
         case cachedAreas
         case locations
         case communityEvents
-        case lastSuccessfulSync
         case isFixtureData
-        case syncToken
         case removedLocationIDs
-        case coverageNote
         case communityEventAreas
         case identityRenames
     }
@@ -290,52 +275,38 @@ public struct LocationSnapshot: Hashable, Sendable, Codable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         cachedAreas = try container.decodeIfPresent([CachedArea].self, forKey: .cachedAreas) ?? []
-        locations = try container.decode([Ecoponto].self, forKey: .locations)
+        locations = try container.decodeIfPresent([Ecoponto].self, forKey: .locations) ?? []
         communityEvents = try container.decodeIfPresent([CommunityEvent].self, forKey: .communityEvents) ?? []
-        lastSuccessfulSync = try container.decodeIfPresent(Date.self, forKey: .lastSuccessfulSync)
         isFixtureData = try container.decodeIfPresent(Bool.self, forKey: .isFixtureData) ?? false
-        syncToken = try container.decodeIfPresent(String.self, forKey: .syncToken)
         removedLocationIDs = try container.decodeIfPresent(Set<String>.self, forKey: .removedLocationIDs) ?? []
-        coverageNote = try container.decodeIfPresent(String.self, forKey: .coverageNote)
         communityEventAreas = try container.decodeIfPresent([CachedArea].self, forKey: .communityEventAreas) ?? []
         identityRenames = try container.decodeIfPresent([String: String].self, forKey: .identityRenames) ?? [:]
     }
 }
 
-public struct LocationSyncPage: Sendable {
+/// One page of an area or tile response. Every page of one response carries the same `version`.
+public struct LocationPage: Sendable {
     public var locations: [Ecoponto]
     public var communityEvents: [CommunityEvent]
-    public var removedIDs: [String]
-    public var isCompleteReplacement: Bool
     public var isFixtureData: Bool
     public var hasMore: Bool
     public var nextCursor: String?
-    public var syncToken: String?
-    public var asOf: Date?
-    public var coverageNote: String?
+    public var version: String?
 
     public init(
         locations: [Ecoponto],
-        communityEvents: [CommunityEvent],
-        removedIDs: [String] = [],
-        isCompleteReplacement: Bool,
+        communityEvents: [CommunityEvent] = [],
         isFixtureData: Bool,
         hasMore: Bool = false,
         nextCursor: String? = nil,
-        syncToken: String? = nil,
-        asOf: Date? = nil,
-        coverageNote: String? = nil
+        version: String? = nil
     ) {
         self.locations = locations
         self.communityEvents = communityEvents
-        self.removedIDs = removedIDs
-        self.isCompleteReplacement = isCompleteReplacement
         self.isFixtureData = isFixtureData
         self.hasMore = hasMore
         self.nextCursor = nextCursor
-        self.syncToken = syncToken
-        self.asOf = asOf
-        self.coverageNote = coverageNote
+        self.version = version
     }
 }
 
@@ -351,7 +322,6 @@ public struct LocationDetailResponse: Sendable {
 
 public struct CatalogStatistics: Hashable, Sendable, Codable {
     public var asOf: Date?
-    public var syncToken: String?
     public var isFixtureData: Bool
     public var coverageNote: String
     public var fillNote: String?
@@ -365,7 +335,6 @@ public struct CatalogStatistics: Hashable, Sendable, Codable {
 
     public init(
         asOf: Date? = nil,
-        syncToken: String? = nil,
         isFixtureData: Bool,
         coverageNote: String,
         fillNote: String? = nil,
@@ -378,7 +347,6 @@ public struct CatalogStatistics: Hashable, Sendable, Codable {
         community: CommunityStats? = nil
     ) {
         self.asOf = asOf
-        self.syncToken = syncToken
         self.isFixtureData = isFixtureData
         self.coverageNote = coverageNote
         self.fillNote = fillNote

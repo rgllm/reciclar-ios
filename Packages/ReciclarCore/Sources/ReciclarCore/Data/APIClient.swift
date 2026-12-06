@@ -3,9 +3,9 @@ import Foundation
 public struct TilePage: Sendable {
     public var tile: SlippyTileCoordinate
     public var bounds: GeographicBounds
-    public var page: LocationSyncPage
+    public var page: LocationPage
 
-    public init(tile: SlippyTileCoordinate, bounds: GeographicBounds, page: LocationSyncPage) {
+    public init(tile: SlippyTileCoordinate, bounds: GeographicBounds, page: LocationPage) {
         self.tile = tile
         self.bounds = bounds
         self.page = page
@@ -48,8 +48,8 @@ public actor MockReciclarClient: ReciclarAPIClient {
     public var failNextSubmit = false
     public var submitCalls = 0
     private var submitDelay: (@Sendable () async -> Void)?
-    public var pages: [LocationSyncPage]?
-    public var tilePages: [String: [LocationSyncPage]] = [:]
+    public var pages: [LocationPage]?
+    public var tilePages: [String: [LocationPage]] = [:]
     public var goneIDs: Set<String> = []
     public var extraLocations: [String: Ecoponto] = [:]
     public var snapshotCalls = 0
@@ -73,34 +73,32 @@ public actor MockReciclarClient: ReciclarAPIClient {
     public func fetchArea(bounds: GeographicBounds, cursor: String?) async throws -> AreaPage {
         snapshotCalls += 1
         try checkFetch()
-        var result: LocationSyncPage
+        var result: LocationPage
         if let pages {
             result = page(from: pages, cursor: cursor, fallbackToken: "mock-token")
         } else {
-            result = fixturePage(isCompleteReplacement: false)
+            result = fixturePage()
         }
         result.locations = result.locations.filter { bounds.contains($0.coordinate) }
-        result.isCompleteReplacement = false
         return AreaPage(bounds: bounds, page: result)
     }
 
     public func fetchTile(_ tile: SlippyTileCoordinate, cursor: String?) async throws -> TilePage {
         tileCalls += 1
         try consumeScriptedFailure()
-        let source: [LocationSyncPage]
+        let source: [LocationPage]
         if let scripted = tilePages[tile.cacheKey] {
             source = scripted
         } else if let pages {
             source = pages
         } else {
-            source = [fixturePage(isCompleteReplacement: false)]
+            source = [fixturePage()]
         }
         var page = page(from: source, cursor: cursor, fallbackToken: "tile")
         page.locations = page.locations.filter { tile.bounds.contains($0.coordinate) }
         page.communityEvents = []
-        page.isCompleteReplacement = false
-        if page.syncToken?.isEmpty != false {
-            page.syncToken = "tile"
+        if page.version?.isEmpty != false {
+            page.version = "tile"
         }
         return TilePage(tile: tile, bounds: tile.bounds, page: page)
     }
@@ -186,29 +184,19 @@ public actor MockReciclarClient: ReciclarAPIClient {
         }
     }
 
-    private func fixturePage(isCompleteReplacement: Bool) -> LocationSyncPage {
+    private func fixturePage() -> LocationPage {
         let snapshot = DevelopmentFixtures.snapshot(at: clock(), extraEvents: extraEvents)
-        return LocationSyncPage(
+        return LocationPage(
             locations: snapshot.locations,
             communityEvents: snapshot.communityEvents,
-            isCompleteReplacement: isCompleteReplacement,
             isFixtureData: true,
-            hasMore: false,
-            syncToken: "mock-token",
-            coverageNote: DevelopmentFixtures.bannerText
+            version: "mock-token"
         )
     }
 
-    private func page(from pages: [LocationSyncPage], cursor: String?, fallbackToken: String) -> LocationSyncPage {
+    private func page(from pages: [LocationPage], cursor: String?, fallbackToken: String) -> LocationPage {
         if pages.isEmpty {
-            return LocationSyncPage(
-                locations: [],
-                communityEvents: [],
-                isCompleteReplacement: true,
-                isFixtureData: true,
-                hasMore: false,
-                syncToken: fallbackToken
-            )
+            return LocationPage(locations: [], isFixtureData: true, version: fallbackToken)
         }
         if let cursor, let index = Int(cursor), pages.indices.contains(index) {
             return pages[index]

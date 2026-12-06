@@ -150,7 +150,6 @@ public enum DevelopmentFixtures {
         return LocationSnapshot(
             locations: locations,
             communityEvents: events,
-            lastSuccessfulSync: now,
             isFixtureData: true
         )
     }
@@ -158,7 +157,6 @@ public enum DevelopmentFixtures {
     public static func statistics(at now: Date) -> CatalogStatistics {
         CatalogStatistics(
             asOf: now,
-            syncToken: "mock-token",
             isFixtureData: true,
             coverageNote: bannerText,
             fillNote: "O espaço disponível e as leituras com menos de 24 horas referem-se à data da última sincronização.",
