@@ -416,7 +416,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Reciclar;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "A localização é usada para te mostrar no mapa e para confirmar que estás junto de um ecoponto quando dás um problema como resolvido. A pesquisa e o guia de reciclagem funcionam sem esta autorização.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "A localização mostra-te no mapa e confirma que estás junto de um ecoponto quando comunicas ou resolves um problema. A posição não sai do iPhone. A pesquisa e o guia de reciclagem funcionam sem esta autorização.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -540,7 +540,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Reciclar;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "A localização é usada para te mostrar no mapa e para confirmar que estás junto de um ecoponto quando dás um problema como resolvido. A pesquisa e o guia de reciclagem funcionam sem esta autorização.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "A localização mostra-te no mapa e confirma que estás junto de um ecoponto quando comunicas ou resolves um problema. A posição não sai do iPhone. A pesquisa e o guia de reciclagem funcionam sem esta autorização.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

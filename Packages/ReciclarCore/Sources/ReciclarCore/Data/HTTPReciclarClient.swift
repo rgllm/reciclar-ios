@@ -272,7 +272,7 @@ public actor HTTPReciclarClient: ReciclarAPIClient {
             return .gone
         case (429, _):
             return .rateLimited(
-                message.isEmpty ? "Demasiados reportes neste momento. Tente mais tarde." : message,
+                message.isEmpty ? "Demasiados reportes neste momento. Tenta mais tarde." : message,
                 retryAfter: retryAfter
             )
         case (503, _):

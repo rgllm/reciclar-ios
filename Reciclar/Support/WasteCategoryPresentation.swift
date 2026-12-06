@@ -27,14 +27,30 @@ enum WasteCategoryPresentation {
         case WasteCategory.sampleGlass.id.rawValue: return "wineglass"
         case WasteCategory.samplePaper.id.rawValue: return "newspaper"
         case WasteCategory.samplePackaging.id.rawValue: return "shippingbox"
-        default: return "arrow.triangle.2.circlepath"
+        default: return symbol(forName: category.name)
         }
+    }
+
+    /// Symbol for a destination or category outside the three recycling streams.
+    static func symbol(forName name: String) -> String {
+        let folded = name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "pt_PT"))
+        if folded.contains("pilha") { return "battery.100" }
+        if folded.contains("oleao") || folded.contains("oleo") { return "drop.fill" }
+        if folded.contains("volta") { return "arrow.uturn.backward.circle" }
+        if folded.contains("farmacia") { return "cross.case" }
+        if folded.contains("lampada") || folded.contains("eletric") { return "lightbulb" }
+        if folded.contains("ecocentro") || folded.contains("comerciante") || folded.contains("monos") {
+            return "building.2"
+        }
+        if folded.contains("indiferenciado") || folded.contains("lixo comum") { return "trash" }
+        if folded.contains("organico") || folded.contains("biorresiduo") { return "leaf" }
+        return "arrow.triangle.2.circlepath"
     }
 
     static func symbol(for chip: WasteFilterChip) -> String {
         switch chip.token {
         case .stream(let stream): symbol(for: stream)
-        case .nameKey: "arrow.triangle.2.circlepath"
+        case .nameKey: symbol(forName: chip.name)
         }
     }
 

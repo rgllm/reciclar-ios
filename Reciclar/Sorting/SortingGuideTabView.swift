@@ -350,20 +350,7 @@ struct SortingGuideDetailView: View {
     private var destinationSymbol: String {
         if entry.isOutOfScope { return "info.circle" }
         guard let categoryID = entry.categoryIDs.first else {
-            let folded = entry.destination.folding(
-                options: [.diacriticInsensitive, .caseInsensitive],
-                locale: Locale(identifier: "pt_PT")
-            )
-            if folded.contains("pilha") { return "battery.100" }
-            if folded.contains("oleao") { return "drop.fill" }
-            if folded.contains("volta") { return "arrow.uturn.backward.circle" }
-            if folded.contains("farmacia") { return "cross.case" }
-            if folded.contains("lampada") || folded.contains("eletric") { return "lightbulb" }
-            if folded.contains("ecocentro") || folded.contains("comerciante") || folded.contains("monos") {
-                return "building.2"
-            }
-            if folded.contains("indiferenciado") || folded.contains("lixo comum") { return "trash" }
-            return "arrow.triangle.2.circlepath"
+            return WasteCategoryPresentation.symbol(forName: entry.destination)
         }
         return WasteCategoryPresentation.symbol(for: WasteCategory(id: categoryID, name: entry.destination))
     }

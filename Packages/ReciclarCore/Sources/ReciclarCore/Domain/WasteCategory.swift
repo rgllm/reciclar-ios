@@ -107,7 +107,6 @@ public struct WasteFilterChip: Identifiable, Hashable, Sendable {
     }
 
     public static func chips(from locations: [Ecoponto]) -> [WasteFilterChip] {
-        var streamNames: [RecyclingStream: [String]] = [:]
         var streamIDs: [RecyclingStream: Set<WasteCategory.ID>] = [:]
         var otherNames: [String: String] = [:]
         var otherIDs: [String: Set<WasteCategory.ID>] = [:]
@@ -115,7 +114,6 @@ public struct WasteFilterChip: Identifiable, Hashable, Sendable {
         for location in locations {
             for category in location.acceptedCategories {
                 if let stream = RecyclingStream.classifying(name: category.name) {
-                    streamNames[stream, default: []].append(category.name)
                     streamIDs[stream, default: []].insert(category.id)
                 } else {
                     let key = WasteCategoryGrouping.key(for: category.name)
@@ -130,31 +128,12 @@ public struct WasteFilterChip: Identifiable, Hashable, Sendable {
         var chips: [WasteFilterChip] = []
         for stream in RecyclingStream.allCases {
             guard let ids = streamIDs[stream], !ids.isEmpty else { continue }
-            let title = mostFrequent(streamNames[stream] ?? []) ?? stream.portugueseLabel
-            chips.append(WasteFilterChip(token: .stream(stream), name: title, categoryIDs: ids))
+            chips.append(WasteFilterChip(token: .stream(stream), name: stream.portugueseLabel, categoryIDs: ids))
         }
         for key in otherNames.keys.sorted() {
             guard let name = otherNames[key], let ids = otherIDs[key] else { continue }
             chips.append(WasteFilterChip(token: .nameKey(key), name: name, categoryIDs: ids))
         }
         return chips
-    }
-
-    private static func mostFrequent(_ names: [String]) -> String? {
-        var counts: [String: Int] = [:]
-        var original: [String: String] = [:]
-        for name in names {
-            let key = WasteCategoryGrouping.key(for: name)
-            counts[key, default: 0] += 1
-            if original[key] == nil {
-                original[key] = name
-            }
-        }
-        return counts.max { lhs, rhs in
-            if lhs.value == rhs.value {
-                return lhs.key > rhs.key
-            }
-            return lhs.value < rhs.value
-        }.flatMap { original[$0.key] }
     }
 }

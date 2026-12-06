@@ -159,9 +159,10 @@ struct LocationDetailSheet: View {
             }
 
             if showsChooser {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(CommunityIssueKind.allCases) { kind in
+                VStack(spacing: 0) {
+                    ForEach(Array(CommunityIssueKind.allCases.enumerated()), id: \.element) { index, kind in
                         let selected = selection == kind
+                        if index > 0 { Divider().padding(.leading, 16) }
                         Button {
                             model.selectReportIssue(kind, for: location)
                         } label: {
@@ -169,19 +170,22 @@ struct LocationDetailSheet: View {
                                 Text(kind.portugueseLabel)
                                     .foregroundStyle(.primary)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                if selected {
-                                    Image(systemName: "checkmark")
-                                        .foregroundStyle(.primary)
-                                        .accessibilityHidden(true)
-                                }
+                                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                    .imageScale(.large)
+                                    .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                                    .accessibilityHidden(true)
                             }
+                            .padding(16)
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                         .disabled(model.reportDraft.isSubmitting)
                         .accessibilityLabel(kind.portugueseLabel)
                         .accessibilityHint(kind.reportChoiceAccessibilityHint)
                         .accessibilityAddTraits(selected ? [.isSelected] : [])
                     }
                 }
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Tipos de problema")
 

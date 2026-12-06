@@ -17,7 +17,7 @@ extension SortingCatalog {
         }
 
         let portugal = "Portugal. Orientação para embalagens e ecopontos."
-        let lipor = "Municípios associados da LIPOR. Confirme a regra no seu município."
+        let lipor = "Municípios associados da LIPOR. Confirma a regra no teu município."
         let apa = "Portugal. Agência Portuguesa do Ambiente."
         let sdrScope = "Portugal. Sistema de depósito e reembolso."
         let pharmacy = "Portugal continental e ilhas. Farmácias e parafarmácias aderentes."
@@ -405,7 +405,7 @@ extension SortingCatalog {
                     "tobacco-card", "cartão do maço de tabaco",
                     aliases: ["caixa do maço"],
                     destination: azul,
-                    clarification: "Separe o plástico, que vai para o amarelo, e o papel do interior, que vai para os resíduos indiferenciados.",
+                    clarification: "Separa o plástico, que vai para o amarelo, e o papel do interior, que vai para os resíduos indiferenciados.",
                     categories: paper,
                     sources: [spvDuvidas, spvVai, liporAzul]
                 ),
@@ -580,7 +580,7 @@ extension SortingCatalog {
                     "toothpaste", "pasta de dentes",
                     aliases: ["bisnaga de pasta de dentes"],
                     destination: amarelo,
-                    preparation: ["Coloque a tampa."],
+                    preparation: ["Coloca a tampa."],
                     categories: packaging,
                     sources: [spvVai, spvDuvidas]
                 ),
