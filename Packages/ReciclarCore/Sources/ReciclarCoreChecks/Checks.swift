@@ -94,42 +94,35 @@ enum ReciclarCoreChecks {
 
         let now = Date(timeIntervalSince1970: 1_788_768_000)
         let fresh = FillReading(percentFull: 89, recordedAt: now.addingTimeInterval(-60))
-        expect(FillReadingPolicy.hasSpaceAvailable(reading: fresh, at: now), "89 percent has space")
-        expect(!FillReadingPolicy.hasSpaceAvailable(reading: FillReading(percentFull: 90, recordedAt: now.addingTimeInterval(-60)), at: now), "90 percent has no space")
-        expect(!FillReadingPolicy.hasSpaceAvailable(reading: FillReading(percentFull: 91, recordedAt: now.addingTimeInterval(-60)), at: now), "91 percent has no space")
-        expect(FillReadingPolicy.evidence(from: FillReading(percentFull: 10, recordedAt: now.addingTimeInterval(-24 * 60 * 60 - 1)), at: now) == .none, "stale reading")
-        expect(FillReadingPolicy.evidence(from: FillReading(percentFull: 10, recordedAt: now.addingTimeInterval(60)), at: now) == .none, "future reading")
-        expect(FillReadingPolicy.evidence(from: nil, at: now) == .none, "missing reading")
-        expect(FillReadingPolicy.evidence(from: FillReading(percentFull: 20, recordedAt: now.addingTimeInterval(-24 * 60 * 60)), at: now) != .none, "24h edge is usable")
+        expect(FillReadingPolicy.hasSpaceAvailable(reading: fresh), "89 percent has space")
+        expect(!FillReadingPolicy.hasSpaceAvailable(reading: FillReading(percentFull: 90, recordedAt: now.addingTimeInterval(-60))), "90 percent has no space")
+        expect(!FillReadingPolicy.hasSpaceAvailable(reading: FillReading(percentFull: 91, recordedAt: now.addingTimeInterval(-60))), "91 percent has no space")
 
-        expect(FillReadingPolicy.maxAge == 24 * 60 * 60, "readings stay usable for 24 hours")
         expect(FillReadingPolicy.spaceAvailableBelowPercent == 90, "space threshold is 90 percent")
-        let day = FillReadingPolicy.maxAge
+        let week: TimeInterval = 7 * 24 * 60 * 60
         func reading(_ percent: Int, age: TimeInterval) -> FillReading {
             FillReading(percentFull: percent, recordedAt: now.addingTimeInterval(-age))
         }
-        expect(FillReadingPolicy.availability(of: reading(89, age: 1), at: now) == .available, "89 percent is available")
-        expect(FillReadingPolicy.availability(of: reading(90, age: 1), at: now) == .noSpace, "exactly 90 percent is not available")
-        expect(FillReadingPolicy.availability(of: reading(91, age: 1), at: now) == .noSpace, "91 percent is not available")
-        expect(FillReadingPolicy.status(of: reading(90, age: 1), at: now).percentFull == 90, "90 percent keeps its reading")
-        expect(FillReadingPolicy.availability(of: reading(0, age: 0), at: now) == .available, "0 percent recorded now is available")
-        expect(FillReadingPolicy.availability(of: reading(89, age: day), at: now) == .available, "exactly 24h at 89 percent is available")
-        expect(FillReadingPolicy.availability(of: reading(0, age: day), at: now) == .available, "exactly 24h under 90 percent is available")
-        expect(FillReadingPolicy.availability(of: reading(90, age: day), at: now) == .noSpace, "exactly 24h at 90 percent is not available")
-        expect(FillReadingPolicy.availability(of: reading(89, age: day + 1), at: now) == .unknown, "one second past 24h is unknown")
-        expect(!FillReadingPolicy.hasSpaceAvailable(reading: reading(0, age: day + 1), at: now), "stale reading is not available")
-        expect(FillReadingPolicy.availability(of: nil, at: now) == .unknown, "missing reading is unknown")
-        expect(FillReadingPolicy.status(of: nil, at: now).percentFull == nil, "missing reading has no percent")
-        expect(FillReadingPolicy.status(of: nil, at: now).portugueseLabel == "Sem leitura", "unknown label")
-        expect(!FillReadingPolicy.status(of: nil, at: now).showsMapCaption, "unknown reading has no map caption")
-        expect(FillReadingPolicy.status(of: nil, at: now).detailExplanation == LocationSpaceStatus.missingReadingExplanation, "unknown reading is explained on tap")
-        expect(FillReadingPolicy.status(of: reading(89, age: 1), at: now).showsMapCaption, "available reading keeps its map caption")
-        expect(FillReadingPolicy.status(of: reading(90, age: 1), at: now).showsMapCaption, "full reading keeps its map caption")
-        expect(FillReadingPolicy.status(of: reading(89, age: 1), at: now).detailExplanation == nil, "available reading has no missing-reading explanation")
-        expect(FillReadingPolicy.status(of: nil, at: now).accessibilityLabel == "Ocupação desconhecida", "unknown voiceover is not available")
-        expect(FillReadingPolicy.status(of: reading(89, age: 1), at: now).accessibilityLabel == "Com espaço disponível, 89 por cento ocupado", "available voiceover")
-        expect(FillReadingPolicy.status(of: reading(90, age: 1), at: now).accessibilityLabel == "Sem espaço disponível, 90 por cento ocupado", "no-space voiceover")
-        expect(FillReadingPolicy.availability(of: FillReading(percentFull: 10, recordedAt: now.addingTimeInterval(1)), at: now) == .unknown, "future reading is unknown")
+        expect(FillReadingPolicy.status(of: reading(89, age: 1)).availability == .available, "89 percent is available")
+        expect(FillReadingPolicy.status(of: reading(90, age: 1)).availability == .noSpace, "exactly 90 percent is not available")
+        expect(FillReadingPolicy.status(of: reading(91, age: 1)).availability == .noSpace, "91 percent is not available")
+        expect(FillReadingPolicy.status(of: reading(90, age: 1)).percentFull == 90, "90 percent keeps its reading")
+        expect(FillReadingPolicy.status(of: reading(0, age: 0)).availability == .available, "0 percent recorded now is available")
+        expect(FillReadingPolicy.status(of: reading(89, age: week)).availability == .available, "an old reading under 90 percent still counts")
+        expect(FillReadingPolicy.status(of: reading(90, age: week)).availability == .noSpace, "an old reading at 90 percent still counts")
+        expect(FillReadingPolicy.status(of: reading(10, age: -60)).availability == .available, "a reading ahead of the device clock still counts")
+        expect(FillReadingPolicy.status(of: nil).availability == .unknown, "missing reading is unknown")
+        expect(!FillReadingPolicy.hasSpaceAvailable(reading: nil), "missing reading is not available")
+        expect(FillReadingPolicy.status(of: nil).percentFull == nil, "missing reading has no percent")
+        expect(FillReadingPolicy.status(of: nil).portugueseLabel == "Sem leitura", "unknown label")
+        expect(!FillReadingPolicy.status(of: nil).showsMapCaption, "unknown reading has no map caption")
+        expect(FillReadingPolicy.status(of: nil).detailExplanation == LocationSpaceStatus.missingReadingExplanation, "unknown reading is explained on tap")
+        expect(FillReadingPolicy.status(of: reading(89, age: 1)).showsMapCaption, "available reading keeps its map caption")
+        expect(FillReadingPolicy.status(of: reading(90, age: 1)).showsMapCaption, "full reading keeps its map caption")
+        expect(FillReadingPolicy.status(of: reading(89, age: 1)).detailExplanation == nil, "available reading has no missing-reading explanation")
+        expect(FillReadingPolicy.status(of: nil).accessibilityLabel == "Ocupação desconhecida", "unknown voiceover is not available")
+        expect(FillReadingPolicy.status(of: reading(89, age: 1)).accessibilityLabel == "Com espaço disponível, 89 por cento ocupado", "available voiceover")
+        expect(FillReadingPolicy.status(of: reading(90, age: 1)).accessibilityLabel == "Sem espaço disponível, 90 por cento ocupado", "no-space voiceover")
 
         func place(_ id: String, _ containers: [Container]) -> Ecoponto {
             Ecoponto(
@@ -140,37 +133,37 @@ enum ReciclarCoreChecks {
             )
         }
         let unknownLocation = place("no-reading", [Container(id: "c", category: WasteCategory.sampleGlass)])
-        expect(LocationFilter().spaceStatus(of: unknownLocation, at: now).availability == .unknown, "location without a reading is unknown")
-        expect(!LocationFilter(requiresSpaceAvailable: true).matches(unknownLocation, at: now), "unknown location is not filtered as available")
+        expect(LocationFilter().spaceStatus(of: unknownLocation).availability == .unknown, "location without a reading is unknown")
+        expect(!LocationFilter(requiresSpaceAvailable: true).matches(unknownLocation), "unknown location is not filtered as available")
         let emptyContainers = place("no-containers", [])
-        expect(LocationFilter().spaceStatus(of: emptyContainers, at: now).availability == .unknown, "location without containers is unknown")
+        expect(LocationFilter().spaceStatus(of: emptyContainers).availability == .unknown, "location without containers is unknown")
         let fullLocation = place("full", [Container(id: "c", category: WasteCategory.sampleGlass, fillReading: reading(90, age: 60))])
-        expect(LocationFilter().spaceStatus(of: fullLocation, at: now).availability == .noSpace, "90 percent location is not available")
-        let staleOnly = place("stale", [Container(id: "c", category: WasteCategory.sampleGlass, fillReading: reading(10, age: day + 1))])
-        expect(LocationFilter().spaceStatus(of: staleOnly, at: now).availability == .unknown, "stale location is unknown, not available")
-        expect(LocationFilter().spaceStatus(of: staleOnly, at: now).accessibilityLabel == "Ocupação desconhecida", "stale voiceover is not available")
+        expect(LocationFilter().spaceStatus(of: fullLocation).availability == .noSpace, "90 percent location is not available")
+        let oldOnly = place("old", [Container(id: "c", category: WasteCategory.sampleGlass, fillReading: reading(10, age: week))])
+        expect(LocationFilter().spaceStatus(of: oldOnly).availability == .available, "an old reading still describes the location")
+        expect(LocationFilter().spaceStatus(of: oldOnly).percentFull == 10, "an old reading keeps its percent")
         let mixed = place("mixed", [
             Container(id: "g", category: WasteCategory.sampleGlass, fillReading: reading(20, age: 60)),
             Container(id: "p", category: WasteCategory.samplePaper, fillReading: reading(95, age: 60)),
         ])
-        expect(LocationFilter().spaceStatus(of: mixed, at: now).availability == .available, "any container under 90 percent makes the location available")
-        expect(LocationFilter().spaceStatus(of: mixed, at: now).percentFull == 20, "available percent is the lowest qualifying reading")
+        expect(LocationFilter().spaceStatus(of: mixed).availability == .available, "any container under 90 percent makes the location available")
+        expect(LocationFilter().spaceStatus(of: mixed).percentFull == 20, "available percent is the lowest qualifying reading")
         let anySpace = LocationFilter(requiresSpaceAvailable: true)
-        expect(anySpace.matches(mixed, at: now), "unfiltered space filter agrees with available status")
+        expect(anySpace.matches(mixed), "unfiltered space filter agrees with available status")
         let paperOnly = LocationFilter(requiredTokens: [.stream(.paper)])
-        expect(paperOnly.spaceStatus(of: mixed, at: now).availability == .noSpace, "filtered paper at 95 percent is not available")
+        expect(paperOnly.spaceStatus(of: mixed).availability == .noSpace, "filtered paper at 95 percent is not available")
         var paperSpace = paperOnly
         paperSpace.requiresSpaceAvailable = true
-        expect(!paperSpace.matches(mixed, at: now), "paper space filter agrees with no-space status")
+        expect(!paperSpace.matches(mixed), "paper space filter agrees with no-space status")
         let glassOnly = LocationFilter(requiredTokens: [.stream(.glass)])
-        expect(glassOnly.spaceStatus(of: mixed, at: now).availability == .available, "filtered glass at 20 percent is available")
-        expect(glassOnly.spaceStatus(of: staleOnly, at: now).availability == .unknown, "stale filtered reading is unknown")
+        expect(glassOnly.spaceStatus(of: mixed).availability == .available, "filtered glass at 20 percent is available")
+        expect(glassOnly.spaceStatus(of: oldOnly).availability == .available, "an old filtered reading still counts")
         let glassUnread = place("glass-unread", [
             Container(id: "g", category: WasteCategory.sampleGlass),
             Container(id: "p", category: WasteCategory.samplePaper, fillReading: reading(10, age: 60)),
         ])
-        expect(glassOnly.spaceStatus(of: glassUnread, at: now).availability == .unknown, "a missing filtered reading is not available")
-        expect(LocationFilter().spaceStatus(of: glassUnread, at: now).availability == .available, "another container can still show space")
+        expect(glassOnly.spaceStatus(of: glassUnread).availability == .unknown, "a missing filtered reading is not available")
+        expect(LocationFilter().spaceStatus(of: glassUnread).availability == .available, "another container can still show space")
 
         expect(
             MapLoadPresentationPolicy.presentation(
@@ -215,42 +208,6 @@ enum ReciclarCoreChecks {
             "an in-flight load is not an empty area"
         )
 
-        let freshnessCoordinate = Coordinate(latitude: 41.5, longitude: -8.4)
-        func located(_ readings: [FillReading]) -> Ecoponto {
-            Ecoponto(
-                id: "freshness",
-                coordinate: freshnessCoordinate,
-                containers: readings.enumerated().map { index, reading in
-                    Container(id: "c\(index)", category: .sampleGlass, fillReading: reading)
-                },
-                provenance: .developmentFixture
-            )
-        }
-        let recorded = now.addingTimeInterval(-60)
-        let active = located([FillReading(percentFull: 10, recordedAt: recorded)])
-        expect(
-            FreshnessSchedule.nextFillBoundary(locations: [active], now: now) == recorded.addingTimeInterval(FillReadingPolicy.maxAge),
-            "next fill boundary is the 24h expiry"
-        )
-        let futureRecorded = now.addingTimeInterval(30)
-        let future = located([FillReading(percentFull: 10, recordedAt: futureRecorded)])
-        expect(FreshnessSchedule.nextFillBoundary(locations: [future], now: now) == futureRecorded, "future reading boundary is when it becomes usable")
-        let staleRecorded = now.addingTimeInterval(-(FillReadingPolicy.maxAge + 5))
-        let staleLocation = located([FillReading(percentFull: 10, recordedAt: staleRecorded)])
-        expect(FreshnessSchedule.nextFillBoundary(locations: [staleLocation], now: now) == .distantFuture, "expired readings do not schedule a boundary")
-        let exact = located([FillReading(percentFull: 10, recordedAt: now.addingTimeInterval(-FillReadingPolicy.maxAge))])
-        expect(FreshnessSchedule.nextFillBoundary(locations: [exact], now: now) == .distantFuture, "boundary at exactly now is not pending")
-        let soon = now.addingTimeInterval(10)
-        let later = now.addingTimeInterval(50)
-        let boundarySample = located([
-            FillReading(percentFull: 10, recordedAt: soon),
-            FillReading(percentFull: 20, recordedAt: later.addingTimeInterval(-FillReadingPolicy.maxAge))
-        ])
-        let oracle = [boundarySample].flatMap { $0.containers.compactMap(\.fillReading) }
-            .flatMap { [$0.recordedAt, $0.recordedAt.addingTimeInterval(24 * 60 * 60)] }
-            .filter { $0 > now }.min() ?? Date.distantFuture
-        expect(FreshnessSchedule.nextFillBoundary(locations: [boundarySample], now: now) == oracle, "fill boundary matches the map walk")
-        expect(FreshnessSchedule.nextFillBoundary(locations: [boundarySample], now: now) == soon, "earliest future fill boundary wins")
         let report = CommunityEvent(
             id: "e",
             ecopontoID: "freshness",
@@ -259,7 +216,7 @@ enum ReciclarCoreChecks {
             serverTimestamp: now.addingTimeInterval(-100)
         )
         expect(
-            FreshnessSchedule.nextBoundary(locations: [], events: [report], now: now)
+            FreshnessSchedule.nextBoundary(events: [report], now: now)
                 == report.serverTimestamp.addingTimeInterval(CommunityIssuePolicy.expiry),
             "report expiry is a freshness boundary"
         )
@@ -275,18 +232,18 @@ enum ReciclarCoreChecks {
         let snapshot = DevelopmentFixtures.snapshot(at: now)
         let eastPlace = snapshot.location(id: "dev-east")!
         var andFilter = LocationFilter(requiredCategories: [WasteCategory.sampleGlass.id, WasteCategory.samplePaper.id])
-        expect(!andFilter.matches(eastPlace, at: now), "AND filter rejects missing paper")
+        expect(!andFilter.matches(eastPlace), "AND filter rejects missing paper")
         andFilter.requiredCategories = [WasteCategory.sampleGlass.id, WasteCategory.samplePackaging.id]
-        expect(andFilter.matches(eastPlace, at: now), "AND filter accepts glass and packaging")
+        expect(andFilter.matches(eastPlace), "AND filter accepts glass and packaging")
 
         let spaceFilter = LocationFilter(requiresSpaceAvailable: true)
-        expect(spaceFilter.matches(snapshot.location(id: "dev-north")!, at: now), "fresh below 90 has space")
-        expect(!spaceFilter.matches(snapshot.location(id: "dev-south")!, at: now), "90 and above have no space")
-        expect(!spaceFilter.matches(snapshot.location(id: "dev-west")!, at: now), "missing readings are not available")
+        expect(spaceFilter.matches(snapshot.location(id: "dev-north")!), "fresh below 90 has space")
+        expect(!spaceFilter.matches(snapshot.location(id: "dev-south")!), "90 and above have no space")
+        expect(!spaceFilter.matches(snapshot.location(id: "dev-west")!), "missing readings are not available")
 
         var glassSpace = LocationFilter(requiredCategories: [WasteCategory.sampleGlass.id], requiresSpaceAvailable: true)
-        expect(!glassSpace.matches(eastPlace, at: now), "stale glass reading is not space")
-        expect(glassSpace.matches(snapshot.location(id: "dev-north")!, at: now), "fresh glass has space")
+        expect(glassSpace.matches(eastPlace), "an old glass reading under 90 percent is space")
+        expect(glassSpace.matches(snapshot.location(id: "dev-north")!), "fresh glass has space")
         glassSpace.reset()
         expect(!glassSpace.isActive, "reset clears filter")
 
@@ -555,8 +512,8 @@ enum ReciclarCoreChecks {
             provenance: .developmentFixture
         )
         let streamFilter = LocationFilter(requiredTokens: [.stream(.glass)])
-        expect(streamFilter.matches(liveGlass, at: now), "glass token matches sibling waste-type id")
-        expect(streamFilter.matches(eastPlace, at: now), "fixture glass name matches stream token")
+        expect(streamFilter.matches(liveGlass), "glass token matches sibling waste-type id")
+        expect(streamFilter.matches(eastPlace), "fixture glass name matches stream token")
 
         let chips = WasteFilterChip.chips(from: [liveGlass, eastPlace])
         expect(chips.contains { $0.token == .stream(.glass) && $0.categoryIDs.contains(WasteCategory.ID("16")) }, "chips merge glass ids")
@@ -589,8 +546,7 @@ enum ReciclarCoreChecks {
             from: dense,
             in: GeographicBounds(center: Coordinate(latitude: 42.0, longitude: -8.4), latitudeDelta: 3, longitudeDelta: 1),
             latitudeSpan: 3,
-            filter: LocationFilter(),
-            now: now
+            filter: LocationFilter()
         )
         expect(wide.contains { if case .cluster = $0 { true } else { false } }, "wide zoom clusters")
         let tightBounds = GeographicBounds(
@@ -602,8 +558,7 @@ enum ReciclarCoreChecks {
             from: dense,
             in: tightBounds,
             latitudeSpan: 0.04,
-            filter: LocationFilter(),
-            now: now
+            filter: LocationFilter()
         )
         expect(tight.allSatisfy { if case .pin = $0 { true } else { false } }, "close zoom shows pins")
 
@@ -618,12 +573,12 @@ enum ReciclarCoreChecks {
         expect(index.location(id: "p-0") == nil, "rebuild clears index")
 
         let andStreams = LocationFilter(requiredTokens: [.stream(.glass), .stream(.paper)])
-        expect(!andStreams.matches(eastPlace, at: now), "AND streams reject missing paper")
-        expect(andStreams.matches(snapshot.location(id: "dev-north")!, at: now), "AND streams accept glass and paper")
+        expect(!andStreams.matches(eastPlace), "AND streams reject missing paper")
+        expect(andStreams.matches(snapshot.location(id: "dev-north")!), "AND streams accept glass and paper")
 
         var glassSpaceToken = LocationFilter(requiredTokens: [.stream(.glass)], requiresSpaceAvailable: true)
-        expect(!glassSpaceToken.matches(eastPlace, at: now), "stale glass is not space for stream token")
-        expect(glassSpaceToken.matches(snapshot.location(id: "dev-north")!, at: now), "fresh glass has space for stream token")
+        expect(glassSpaceToken.matches(eastPlace), "old glass under 90 percent is space for stream token")
+        expect(glassSpaceToken.matches(snapshot.location(id: "dev-north")!), "fresh glass has space for stream token")
         glassSpaceToken.reset()
         expect(!glassSpaceToken.isActive, "reset clears stream tokens")
 
@@ -631,7 +586,6 @@ enum ReciclarCoreChecks {
             from: dense,
             in: GeographicBounds(center: Coordinate(latitude: 41.5, longitude: -8.4), latitudeDelta: 1.2, longitudeDelta: 0.3),
             filter: LocationFilter(),
-            now: now,
             limit: 5
         )
         expect(listed.count == 5, "list locations honour limit")
@@ -1408,8 +1362,8 @@ func runStoreCaptureChecks(
             "missing-reading containers use the capture percents"
         )
         for container in hidden?.containers ?? [] {
-            guard case let .usable(percent, recordedAt) = FillReadingPolicy.evidence(from: container.fillReading, at: now) else {
-                expect(false, "missing container gained a usable reading")
+            guard let percent = container.fillReading?.percentFull, let recordedAt = container.fillReading?.recordedAt else {
+                expect(false, "missing container gained a reading")
                 continue
             }
             expect(percent < 100, "capture reading stays a percentage")
@@ -1418,10 +1372,10 @@ func runStoreCaptureChecks(
         }
 
         let replaced = byID["stale-reading"]?.containers.first
-        expect(replaced?.fillReading?.percentFull != 10, "stale capture reading is replaced")
+        expect(replaced?.fillReading?.percentFull != 10, "an old capture reading is replaced")
         expect(
-            FillReadingPolicy.evidence(from: replaced?.fillReading, at: now) != .none,
-            "replaced capture reading is usable"
+            replaced?.fillReading?.recordedAt == now.addingTimeInterval(-StoreCaptureFixtures.readingAge),
+            "replaced capture reading is one hour old"
         )
 
         let kept = byID["fresh-reading"]?.containers.first
@@ -1442,7 +1396,7 @@ func runStoreCaptureChecks(
         expect(
             tilePage.page.locations.allSatisfy { location in
                 location.containers.allSatisfy {
-                    FillReadingPolicy.evidence(from: $0.fillReading, at: now) != .none
+                    $0.fillReading.map { now.timeIntervalSince($0.recordedAt) <= StoreCaptureFixtures.readingAge } == true
                 }
             },
             "every capture container has a recent reading"

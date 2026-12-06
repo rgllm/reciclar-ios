@@ -133,10 +133,9 @@ public enum MapPresentationPolicy {
         from locations: [Ecoponto],
         in bounds: GeographicBounds,
         latitudeSpan: Double,
-        filter: LocationFilter,
-        now: Date
+        filter: LocationFilter
     ) -> [MapPresentationItem] {
-        let matching = locations.filter { bounds.contains($0.coordinate) && filter.matches($0, at: now) }
+        let matching = locations.filter { bounds.contains($0.coordinate) && filter.matches($0) }
         if matching.isEmpty { return [] }
 
         if latitudeSpan >= clusterWhenLatitudeSpanExceeds || matching.count > maximumPins {
@@ -149,13 +148,12 @@ public enum MapPresentationPolicy {
         from locations: [Ecoponto],
         in bounds: GeographicBounds,
         filter: LocationFilter,
-        now: Date,
         limit: Int = 200
     ) -> [Ecoponto] {
         var result: [Ecoponto] = []
         result.reserveCapacity(min(limit, locations.count))
         for location in locations {
-            guard bounds.contains(location.coordinate), filter.matches(location, at: now) else { continue }
+            guard bounds.contains(location.coordinate), filter.matches(location) else { continue }
             result.append(location)
             if result.count == limit { break }
         }

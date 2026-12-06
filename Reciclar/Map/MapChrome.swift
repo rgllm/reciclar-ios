@@ -43,8 +43,8 @@ enum MapPinPresentation {
         location.containers.count
     }
 
-    static func status(for location: Ecoponto, filter: LocationFilter, at now: Date) -> LocationSpaceStatus {
-        filter.spaceStatus(of: location, at: now)
+    static func status(for location: Ecoponto, filter: LocationFilter) -> LocationSpaceStatus {
+        filter.spaceStatus(of: location)
     }
 
     static func accessibilityLabel(for location: Ecoponto, status: LocationSpaceStatus) -> String {

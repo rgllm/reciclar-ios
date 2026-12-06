@@ -35,7 +35,7 @@ struct CategoryFilterBar: View {
                 ) {
                     model.toggleSpaceAvailable()
                 }
-                .accessibilityHint("Mostra locais com leitura abaixo de 90 por cento e com no máximo 24 horas. Não garante que o item caiba.")
+                .accessibilityHint("Mostra locais cuja leitura mais recente está abaixo de 90 por cento. Não garante que o item caiba.")
 
                 if model.filter.isActive {
                     MapFilterChip(title: "Limpar", systemImage: "xmark", isSelected: false) {

@@ -828,13 +828,9 @@ public actor MapPreparationWorker {
         (SpatialIndex(locations: locations), WasteFilterChip.chips(from: locations))
     }
     public func items(index: SpatialIndex, bounds: GeographicBounds, latitudeSpan: Double,
-                      filter: LocationFilter, now: Date) -> [MapPresentationItem] {
+                      filter: LocationFilter) -> [MapPresentationItem] {
         guard bounds.maximumDimensionKilometres <= 24.1 else { return [] }
         return MapPresentationPolicy.items(from: index.locations(in: bounds), in: bounds,
-                                           latitudeSpan: latitudeSpan, filter: filter, now: now)
-    }
-
-    public func nextFillBoundary(in locations: [Ecoponto], now: Date) -> Date {
-        FreshnessSchedule.nextFillBoundary(locations: locations, now: now)
+                                           latitudeSpan: latitudeSpan, filter: filter)
     }
 }

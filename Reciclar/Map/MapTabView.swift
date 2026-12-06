@@ -21,7 +21,6 @@ struct MapTabView: View {
                 region: $model.mapRegion,
                 showsUserLocation: model.locationService.showsUserLocation,
                 reduceMotion: reduceMotion,
-                now: model.now,
                 onUserInteraction: { model.userStartedBrowsing() },
                 attributionBottomInset: 168
             )

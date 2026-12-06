@@ -11,7 +11,6 @@ struct EcopontoMapView: UIViewRepresentable {
     @Binding var region: MKCoordinateRegion
     var showsUserLocation: Bool
     var reduceMotion: Bool
-    var now: Date
     var onUserInteraction: () -> Void
     var attributionBottomInset: CGFloat
 
@@ -89,10 +88,6 @@ struct EcopontoMapView: UIViewRepresentable {
         private var renderTask: Task<Void, Never>?
         private var renderBounds: GeographicBounds?
         private var renderRevision = -1
-        private var renderMinute = -1
-        private var renderRevisionForExpiry = -1
-        private var nextExpiry = Date.distantPast
-        private var expiryPending = false
         private var generation = 0
 
         init(parent: EcopontoMapView) {
@@ -113,24 +108,9 @@ struct EcopontoMapView: UIViewRepresentable {
                 latitudeDelta: map.region.span.latitudeDelta,
                 longitudeDelta: map.region.span.longitudeDelta
             )
-            let minute = Int(parent.now.timeIntervalSince1970 / 60)
-            let boundsChanged = bounds != renderBounds
-            let revisionChanged = revision != renderRevision
-            let minuteChanged = minute != renderMinute
-            // A compute already in flight owns the next boundary. Don't walk again
-            // and don't treat the placeholder expiry as due.
-            let expiryDue = !expiryPending && (revision != renderRevisionForExpiry || parent.now > nextExpiry)
-            guard filterChanged || boundsChanged || revisionChanged || minuteChanged || expiryDue else { return }
+            guard filterChanged || bounds != renderBounds || revision != renderRevision else { return }
             renderBounds = bounds
             renderRevision = revision
-            renderMinute = minute
-            let recomputeExpiry = expiryDue || expiryPending
-            if recomputeExpiry {
-                renderRevisionForExpiry = revision
-                expiryPending = true
-                nextExpiry = .distantFuture
-            }
-            let now = parent.now
             renderTask?.cancel()
             generation += 1
             let currentGeneration = generation
@@ -139,21 +119,13 @@ struct EcopontoMapView: UIViewRepresentable {
             let span = map.region.span.latitudeDelta
             renderTask = Task { [weak self, weak map] in
                 guard let self else { return }
-                let boundary = recomputeExpiry
-                    ? await self.worker.nextFillBoundary(in: currentIndex.locations, now: now)
-                    : nil
                 let items = await self.worker.items(
                     index: currentIndex,
                     bounds: bounds,
                     latitudeSpan: span,
-                    filter: currentFilter,
-                    now: now
+                    filter: currentFilter
                 )
                 guard !Task.isCancelled, currentGeneration == self.generation, let map else { return }
-                if let boundary {
-                    self.nextExpiry = boundary
-                    self.expiryPending = false
-                }
                 self.apply(items, on: map)
             }
         }
@@ -175,7 +147,7 @@ struct EcopontoMapView: UIViewRepresentable {
                     if let existing = pinsByID[location.id] {
                         if existing.ecoponto != location { existing.ecoponto = location }
                         if let view = map.view(for: existing) as? EcopontoMarkerView {
-                            view.apply(location: location, filter: parent.filter, now: parent.now)
+                            view.apply(location: location, filter: parent.filter)
                         }
                     } else {
                         pinsToAdd.append(EcopontoAnnotation(ecoponto: location))
@@ -228,7 +200,7 @@ struct EcopontoMapView: UIViewRepresentable {
                 for: annotation
             ) as? EcopontoMarkerView
             if let pin = annotation as? EcopontoAnnotation {
-                view?.apply(location: pin.ecoponto, filter: parent.filter, now: parent.now)
+                view?.apply(location: pin.ecoponto, filter: parent.filter)
             }
             return view
         }
@@ -325,7 +297,6 @@ final class EcopontoMarkerView: MKAnnotationView {
     private let statusRing = CAShapeLayer()
     private var lastLocation: Ecoponto?
     private var lastStatus: LocationSpaceStatus?
-    private var appliedNow = Date()
     private var appliedFilter = LocationFilter()
     private let pinSize: CGFloat = 34
 
@@ -338,6 +309,11 @@ final class EcopontoMarkerView: MKAnnotationView {
         isAccessibilityElement = true
         accessibilityTraits = [.button]
         build()
+        registerForTraitChanges(
+            [UITraitPreferredContentSizeCategory.self, UITraitUserInterfaceStyle.self, UITraitDisplayScale.self]
+        ) { (view: Self, _) in
+            view.handleTraitChange()
+        }
     }
 
     required init?(coder: NSCoder) {
@@ -351,14 +327,13 @@ final class EcopontoMarkerView: MKAnnotationView {
     override func prepareForDisplay() {
         super.prepareForDisplay()
         if let pin = annotation as? EcopontoAnnotation {
-            apply(location: pin.ecoponto, filter: appliedFilter, now: appliedNow)
+            apply(location: pin.ecoponto, filter: appliedFilter)
         }
     }
 
-    func apply(location: Ecoponto, filter: LocationFilter, now: Date) {
-        appliedNow = now
+    func apply(location: Ecoponto, filter: LocationFilter) {
         appliedFilter = filter
-        let status = MapPinPresentation.status(for: location, filter: filter, at: now)
+        let status = MapPinPresentation.status(for: location, filter: filter)
         guard lastLocation != location || lastStatus != status else { return }
         lastLocation = location
         lastStatus = status
@@ -434,8 +409,7 @@ final class EcopontoMarkerView: MKAnnotationView {
         pinView.addSubview(countLabel)
     }
 
-    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
-        super.traitCollectionDidChange(previousTraitCollection)
+    private func handleTraitChange() {
         captionLabel.font = Self.captionFont
         countLabel.font = Self.countFont
         captionContainer.layer.borderWidth = 1 / max(traitCollection.displayScale, 1)

@@ -27,7 +27,7 @@ struct FavouritesView: View {
                                 LocationRow(
                                     location: location,
                                     issues: model.visibleIssues(for: location),
-                                    space: LocationFilter().spaceStatus(of: location, at: model.now),
+                                    space: LocationFilter().spaceStatus(of: location),
                                     now: model.now
                                 )
                             }
@@ -92,7 +92,7 @@ struct LocationListView: View {
                             LocationRow(
                                 location: location,
                                 issues: model.visibleIssues(for: location),
-                                space: model.filter.spaceStatus(of: location, at: model.now),
+                                space: model.filter.spaceStatus(of: location),
                                 now: model.now
                             )
                         }

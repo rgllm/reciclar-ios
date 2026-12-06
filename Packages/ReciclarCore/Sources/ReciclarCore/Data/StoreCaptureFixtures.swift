@@ -57,7 +57,7 @@ public enum StoreCaptureFixtures {
     /// Blank operator label. Build 1.1.0 hides the provenance line when the label is empty.
     public static let hiddenProvenance = DataProvenance(label: "")
 
-    /// Inside the 24-hour window, and never in the future.
+    /// Recent, and never in the future.
     public static let readingAge: TimeInterval = 60 * 60
 
     public static func present(_ location: Ecoponto, now: Date) -> Ecoponto {
@@ -66,7 +66,8 @@ public enum StoreCaptureFixtures {
         let recordedAt = now.addingTimeInterval(-readingAge)
         copy.containers = location.containers.enumerated().map { index, container in
             var container = container
-            if FillReadingPolicy.evidence(from: container.fillReading, at: now) == .none {
+            // Screenshots never show a reading older than the capture reading.
+            if (container.fillReading?.recordedAt ?? .distantPast) < recordedAt {
                 container.fillReading = FillReading(
                     percentFull: percent(locationID: location.id, containerIndex: index),
                     recordedAt: recordedAt

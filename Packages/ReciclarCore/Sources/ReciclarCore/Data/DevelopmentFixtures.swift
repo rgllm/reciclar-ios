@@ -159,7 +159,7 @@ public enum DevelopmentFixtures {
             asOf: now,
             isFixtureData: true,
             coverageNote: bannerText,
-            fillNote: "O espaço disponível e as leituras com menos de 24 horas referem-se à data da última sincronização.",
+            fillNote: "O espaço disponível usa a leitura mais recente de cada contentor.",
             fillEvaluatedAt: now,
             geography: StatsGeography(areaKm2: 92_227, roadKm: 71_294),
             density: StatsDensity(

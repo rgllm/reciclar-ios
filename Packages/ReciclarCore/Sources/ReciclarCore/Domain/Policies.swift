@@ -1,23 +1,18 @@
 import Foundation
 
-public enum FillEvidence: Equatable, Sendable {
-    case none
-    case usable(percentFull: Int, recordedAt: Date)
-}
-
-/// How a reading or ecoponto may be described. Missing evidence is never available.
+/// How a reading or ecoponto may be described. A missing reading is never available.
 public enum SpaceAvailability: Equatable, Sendable {
-    /// Usable fullness strictly below 90%.
+    /// Latest fullness strictly below 90%.
     case available
-    /// Usable fullness at or above 90%.
+    /// Latest fullness at or above 90%.
     case noSpace
-    /// No usable reading. Do not present this as available.
+    /// No reading. Do not present this as available.
     case unknown
 }
 
 public struct LocationSpaceStatus: Equatable, Sendable {
     public var availability: SpaceAvailability
-    /// Lowest usable fullness that supports `availability`. Absent when the status is unknown.
+    /// Lowest fullness that supports `availability`. Absent when the status is unknown.
     public var percentFull: Int?
 
     public init(availability: SpaceAvailability, percentFull: Int?) {
@@ -26,7 +21,7 @@ public struct LocationSpaceStatus: Equatable, Sendable {
     }
 
     /// Copy for the detail sheet when a reading cannot be shown.
-    public static let missingReadingExplanation = "Sem leitura recente da ocupação"
+    public static let missingReadingExplanation = "Sem leitura da ocupação"
 
     public var portugueseLabel: String {
         switch availability {
@@ -41,7 +36,7 @@ public struct LocationSpaceStatus: Equatable, Sendable {
         availability != .unknown
     }
 
-    /// Shown when the user opens a location or container that has no usable reading.
+    /// Shown when the user opens a location or container that has no reading.
     public var detailExplanation: String? {
         availability == .unknown ? Self.missingReadingExplanation : nil
     }
@@ -64,29 +59,18 @@ public struct LocationSpaceStatus: Equatable, Sendable {
     }
 }
 
-/// Fill indicators come only from validated API readings.
+/// Fill indicators come only from API readings. The latest reading always counts, whatever its age;
+/// the interface shows when it was recorded.
 /// Working default: `percentFull` is fullness. Confirm with the API before treating this as contract.
 public enum FillReadingPolicy {
-    public static let maxAge: TimeInterval = 24 * 60 * 60
     public static let spaceAvailableBelowPercent = 90
 
-    public static func evidence(from reading: FillReading?, at now: Date) -> FillEvidence {
-        guard let reading else { return .none }
-        guard reading.recordedAt <= now else { return .none }
-        guard now.timeIntervalSince(reading.recordedAt) <= maxAge else { return .none }
-        return .usable(percentFull: reading.percentFull, recordedAt: reading.recordedAt)
+    public static func hasSpaceAvailable(reading: FillReading?) -> Bool {
+        status(of: reading).availability == .available
     }
 
-    public static func hasSpaceAvailable(reading: FillReading?, at now: Date) -> Bool {
-        availability(of: reading, at: now) == .available
-    }
-
-    public static func availability(of reading: FillReading?, at now: Date) -> SpaceAvailability {
-        status(of: reading, at: now).availability
-    }
-
-    public static func status(of reading: FillReading?, at now: Date) -> LocationSpaceStatus {
-        guard case let .usable(percent, _) = evidence(from: reading, at: now) else {
+    public static func status(of reading: FillReading?) -> LocationSpaceStatus {
+        guard let percent = reading?.percentFull else {
             return LocationSpaceStatus(availability: .unknown, percentFull: nil)
         }
         if percent < spaceAvailableBelowPercent {
@@ -97,11 +81,11 @@ public enum FillReadingPolicy {
 
     /// A location is available when any reading qualifies. A full reading does not
     /// turn a missing reading into available, and missing readings do not count as space.
-    public static func status(of readings: [FillReading?], at now: Date) -> LocationSpaceStatus {
+    public static func status(of readings: [FillReading?]) -> LocationSpaceStatus {
         var availablePercents: [Int] = []
         var occupiedPercents: [Int] = []
         for reading in readings {
-            let readingStatus = status(of: reading, at: now)
+            let readingStatus = status(of: reading)
             switch readingStatus.availability {
             case .available:
                 if let percent = readingStatus.percentFull { availablePercents.append(percent) }
@@ -149,37 +133,12 @@ public enum CommunityIssuePolicy {
 }
 
 /// When the interface should next re-read the clock.
-/// Fill readings and community reports change at real timestamps. Relative
-/// phrases change about once a minute, so a refresh is never more often than that.
+/// Community reports appear and expire at real timestamps. Relative phrases
+/// change about once a minute, so a refresh is never more often than that.
 public enum FreshnessSchedule {
-    /// Earliest future `recordedAt` or 24-hour expiry across fill readings.
-    /// `.distantFuture` when every reading is already settled.
-    public static func nextFillBoundary(locations: [Ecoponto], now: Date) -> Date {
+    /// Next community-report transition strictly after `now`.
+    public static func nextBoundary(events: [CommunityEvent], now: Date) -> Date? {
         var next: Date?
-        for location in locations {
-            for container in location.containers {
-                guard let reading = container.fillReading else { continue }
-                consider(reading.recordedAt, now: now, next: &next)
-                consider(reading.recordedAt.addingTimeInterval(FillReadingPolicy.maxAge), now: now, next: &next)
-            }
-        }
-        return next ?? .distantFuture
-    }
-
-    /// Next fill or community-report transition strictly after `now`.
-    public static func nextBoundary(
-        locations: [Ecoponto],
-        events: [CommunityEvent],
-        now: Date
-    ) -> Date? {
-        var next: Date?
-        for location in locations {
-            for container in location.containers {
-                guard let reading = container.fillReading else { continue }
-                consider(reading.recordedAt, now: now, next: &next)
-                consider(reading.recordedAt.addingTimeInterval(FillReadingPolicy.maxAge), now: now, next: &next)
-            }
-        }
         for event in events {
             consider(event.serverTimestamp, now: now, next: &next)
             if event.kind == .report {
@@ -244,20 +203,20 @@ public struct LocationFilter: Equatable, Sendable {
     }
 
     /// Space for the streams the filter asks for. With no stream selected, any container can qualify.
-    /// A required stream without a usable reading stays unknown and is never reported as available.
-    public func spaceStatus(of location: Ecoponto, at now: Date) -> LocationSpaceStatus {
+    /// A required stream without a reading stays unknown and is never reported as available.
+    public func spaceStatus(of location: Ecoponto) -> LocationSpaceStatus {
         if requiredCategories.isEmpty && requiredTokens.isEmpty {
-            return FillReadingPolicy.status(of: location.containers.map(\.fillReading), at: now)
+            return FillReadingPolicy.status(of: location.containers.map(\.fillReading))
         }
 
         var parts: [LocationSpaceStatus] = []
         for id in requiredCategories {
             let readings = location.containers.filter { $0.category.id == id }.map(\.fillReading)
-            parts.append(FillReadingPolicy.status(of: readings, at: now))
+            parts.append(FillReadingPolicy.status(of: readings))
         }
         for token in requiredTokens {
             let readings = location.containers.filter { tokenMatches(token, container: $0) }.map(\.fillReading)
-            parts.append(FillReadingPolicy.status(of: readings, at: now))
+            parts.append(FillReadingPolicy.status(of: readings))
         }
         if parts.contains(where: { $0.availability == .unknown }) {
             return LocationSpaceStatus(availability: .unknown, percentFull: nil)
@@ -272,7 +231,7 @@ public struct LocationFilter: Equatable, Sendable {
     }
 
     /// Multiple selected categories match locations that accept all of them.
-    public func matches(_ location: Ecoponto, at now: Date) -> Bool {
+    public func matches(_ location: Ecoponto) -> Bool {
         let accepted = location.acceptedCategoryIDs
         if !requiredCategories.isSubset(of: accepted) {
             return false
@@ -284,19 +243,19 @@ public struct LocationFilter: Equatable, Sendable {
         if requiresSpaceAvailable {
             if requiredCategories.isEmpty && requiredTokens.isEmpty {
                 return location.containers.contains {
-                    FillReadingPolicy.hasSpaceAvailable(reading: $0.fillReading, at: now)
+                    FillReadingPolicy.hasSpaceAvailable(reading: $0.fillReading)
                 }
             }
             let idsOk = requiredCategories.allSatisfy { categoryID in
                 location.containers.contains {
                     $0.category.id == categoryID
-                        && FillReadingPolicy.hasSpaceAvailable(reading: $0.fillReading, at: now)
+                        && FillReadingPolicy.hasSpaceAvailable(reading: $0.fillReading)
                 }
             }
             let tokensOk = requiredTokens.allSatisfy { token in
                 location.containers.contains { container in
                     tokenMatches(token, container: container)
-                        && FillReadingPolicy.hasSpaceAvailable(reading: container.fillReading, at: now)
+                        && FillReadingPolicy.hasSpaceAvailable(reading: container.fillReading)
                 }
             }
             return idsOk && tokensOk

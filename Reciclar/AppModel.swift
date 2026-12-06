@@ -90,8 +90,7 @@ final class AppModel {
         return MapPresentationPolicy.listLocations(
             from: spatialIndex.locations(in: bounds),
             in: bounds,
-            filter: filter,
-            now: now
+            filter: filter
         )
     }
 
@@ -191,7 +190,7 @@ final class AppModel {
         }
     }
 
-    /// While the map is visible, wake at the next fill or report change, at most once a minute.
+    /// While the map is visible, wake at the next report change, at most once a minute.
     private func trackFreshness() async {
         if freshnessNotBefore == .distantFuture {
             freshnessNotBefore = .distantPast
@@ -202,8 +201,7 @@ final class AppModel {
         }
         while !Task.isCancelled {
             let now = dependencies.clock()
-            let boundary = await freshnessBoundary(now: now)
-            guard !Task.isCancelled else { return }
+            let boundary = FreshnessSchedule.nextBoundary(events: snapshot.communityEvents, now: now)
             let delay = FreshnessSchedule.delay(now: now, notBefore: freshnessNotBefore, nextBoundary: boundary)
             let wait = delay > 0 ? delay : 60
             do { try await Task.sleep(for: .seconds(wait)) } catch { return }
@@ -227,16 +225,6 @@ final class AppModel {
         freshnessTask = Task { [weak self] in
             await self?.trackFreshness()
         }
-    }
-
-    private func freshnessBoundary(now: Date) async -> Date? {
-        let locations = snapshot.locations
-        let events = snapshot.communityEvents
-        if locations.isEmpty && events.isEmpty { return nil }
-        // Keep this walk off the main actor and off the map-index worker.
-        return await Task.detached(priority: .utility) {
-            FreshnessSchedule.nextBoundary(locations: locations, events: events, now: now)
-        }.value
     }
 
     private func advanceFreshnessClockIfDue() {
@@ -295,7 +283,7 @@ final class AppModel {
 
     func toggleToken(_ token: LocationFilterToken) {
         filter.toggle(token)
-        if let selected = selectedLocation, !filter.matches(selected, at: now) {
+        if let selected = selectedLocation, !filter.matches(selected) {
             selectedLocationID = nil
         }
         locationRevision += 1

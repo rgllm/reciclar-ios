@@ -53,7 +53,7 @@ Page size is server-controlled. Follow `next_cursor` / `has_more`.
 - While active: refresh every 15 minutes, and expose manual refresh.
 - Deduplicate concurrent refreshes. Retry with backoff.
 - A failed refresh keeps the last good cache and surfaces a `pt-PT` error. Do not blank the map.
-- A fetch does not make an old fill reading fresh. Fill age uses the reading timestamp.
+- A fetch does not make an old fill reading fresh. The reading age shown uses `recorded_at`.
 
 ### Coverage
 
@@ -172,11 +172,9 @@ Persist a report only after `201` with the returned event. Offline, read cached 
 
 ## Fill levels
 
-Re-evaluate whenever the UI renders:
-
-- Usable reading: `recorded_at` is not in the future and the age is at most 24 hours
-- Space available: usable and `percent_full` strictly below 90 (exactly 90 does not qualify)
-- No usable reading: no fill indicator and no "available" claim in filters
+- The latest reading always counts, whatever its age. The detail sheet shows when it was recorded.
+- Space available: `percent_full` strictly below 90 (exactly 90 does not qualify)
+- No reading: no fill indicator and no "available" claim in filters
 - Community issues never overwrite fill
 
 ## Favourites

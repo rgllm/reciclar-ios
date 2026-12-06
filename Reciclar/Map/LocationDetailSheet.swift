@@ -248,7 +248,7 @@ struct LocationDetailSheet: View {
     }
 
     private var locationSpaceStatus: LocationSpaceStatus {
-        model.filter.spaceStatus(of: location, at: model.now)
+        model.filter.spaceStatus(of: location)
     }
 
     /// POSIX coordinates for the store-capture test. The visible text stays in pt-PT.
@@ -288,9 +288,9 @@ private struct ContainerSummaryRow: View {
                 Text(WasteCategoryPresentation.title(for: container.category))
                     .font(.headline)
                 spaceLine
-                if case let .usable(_, recordedAt) = FillReadingPolicy.evidence(from: container.fillReading, at: now) {
+                if let recordedAt = container.fillReading?.recordedAt {
                     Text("Leitura \(PortugueseRelativeTime.phrase(from: recordedAt, now: now))")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.subheadline).foregroundStyle(.secondary)
                 } else if RecyclingStream.classifying(name: container.category.name) == .packaging {
                     Text("Plástico, metal e pacotes de bebidas")
                         .font(.subheadline).foregroundStyle(.secondary)
@@ -313,7 +313,7 @@ private struct ContainerSummaryRow: View {
     }
 
     private var spaceStatus: LocationSpaceStatus {
-        FillReadingPolicy.status(of: container.fillReading, at: now)
+        FillReadingPolicy.status(of: container.fillReading)
     }
 
     @ViewBuilder
@@ -349,7 +349,7 @@ private struct ContainerSummaryRow: View {
         if let explanation = spaceStatus.detailExplanation {
             parts.append(explanation)
         }
-        if case let .usable(_, recordedAt) = FillReadingPolicy.evidence(from: container.fillReading, at: now) {
+        if let recordedAt = container.fillReading?.recordedAt {
             parts.append("Leitura \(PortugueseRelativeTime.phrase(from: recordedAt, now: now))")
         }
         if let volume = container.volumeLitres {

@@ -42,7 +42,7 @@ struct MapFilterSheet: View {
                         get: { model.filter.requiresSpaceAvailable },
                         set: { _ in model.toggleSpaceAvailable() }
                     ))
-                    Text("Leitura abaixo de 90 % e com no máximo 24 horas. Não garante que o item caiba, e não usa relatos da comunidade.")
+                    Text("Leitura mais recente abaixo de 90 %. Não garante que o item caiba, e não usa relatos da comunidade.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
