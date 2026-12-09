@@ -133,6 +133,11 @@ public struct StoreCaptureAPIClient: ReciclarAPIClient {
         return CommunityEventsPage(asOf: clock(), events: [])
     }
 
+    /// Store captures show ecopontos only.
+    public func fetchReturnPointTile(_ tile: SlippyTileCoordinate) async throws -> ReturnPointTile {
+        ReturnPointTile(tile: tile, points: [])
+    }
+
     public func fetchLocations(ids: [String]) async throws -> LocationIDBatch {
         var batch = try await upstream.fetchLocations(ids: ids)
         batch.locations = present(batch.locations)

@@ -18,6 +18,8 @@ struct MapTabView: View {
                 revision: model.locationRevision,
                 filter: model.filter,
                 selectedID: $model.selectedLocationID,
+                returnPoints: model.returnPoints,
+                selectedReturnPoint: $model.selectedReturnPoint,
                 region: $model.mapRegion,
                 showsUserLocation: model.locationService.showsUserLocation,
                 reduceMotion: reduceMotion,
@@ -99,6 +101,11 @@ struct MapTabView: View {
                     .presentationDetents([.medium, .large], selection: $detailDetent)
                     .presentationDragIndicator(.visible)
             }
+        }
+        .sheet(item: $model.selectedReturnPoint) { point in
+            ReturnPointDetailSheet(point: point)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
         }
         .onChange(of: model.selectedLocationID) { _, id in
             if id != nil { detailDetent = .large }

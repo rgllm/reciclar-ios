@@ -8,6 +8,8 @@ struct EcopontoMapView: UIViewRepresentable {
     var revision: Int
     var filter: LocationFilter
     @Binding var selectedID: Ecoponto.ID?
+    var returnPoints: [ReturnPoint]
+    @Binding var selectedReturnPoint: ReturnPoint?
     @Binding var region: MKCoordinateRegion
     var showsUserLocation: Bool
     var reduceMotion: Bool
@@ -36,6 +38,8 @@ struct EcopontoMapView: UIViewRepresentable {
         map.register(EcopontoMarkerView.self, forAnnotationViewWithReuseIdentifier: EcopontoMarkerView.reuseID)
         map.register(EcopontoClusterView.self, forAnnotationViewWithReuseIdentifier: EcopontoClusterView.reuseID)
         map.register(EcopontoClusterView.self, forAnnotationViewWithReuseIdentifier: ViewportClusterAnnotation.reuseID)
+        map.register(ReturnPointMarkerView.self, forAnnotationViewWithReuseIdentifier: ReturnPointMarkerView.reuseID)
+        map.register(ReturnPointClusterView.self, forAnnotationViewWithReuseIdentifier: ReturnPointClusterView.reuseID)
         map.setRegion(region, animated: false)
         return map
     }
@@ -56,17 +60,24 @@ struct EcopontoMapView: UIViewRepresentable {
             map.setRegion(region, animated: !reduceMotion)
         }
         context.coordinator.syncVisibleAnnotations(on: map)
+        context.coordinator.syncReturnPoints(returnPoints, on: map)
         syncSelection(on: map)
     }
 
     private func syncSelection(on map: MKMapView) {
+        let current = map.selectedAnnotations.first
         if let selectedID,
            let annotation = map.annotations.compactMap({ $0 as? EcopontoAnnotation }).first(where: { $0.ecoponto.id == selectedID }) {
-            if map.selectedAnnotations.first as? EcopontoAnnotation !== annotation {
+            if current !== annotation {
                 map.selectAnnotation(annotation, animated: !reduceMotion)
             }
-        } else if !map.selectedAnnotations.isEmpty, selectedID == nil {
-            map.deselectAnnotation(map.selectedAnnotations.first, animated: !reduceMotion)
+        } else if let selectedReturnPoint,
+                  let annotation = map.annotations.compactMap({ $0 as? ReturnPointAnnotation }).first(where: { $0.point.id == selectedReturnPoint.id }) {
+            if current !== annotation {
+                map.selectAnnotation(annotation, animated: !reduceMotion)
+            }
+        } else if let current, selectedID == nil, selectedReturnPoint == nil {
+            map.deselectAnnotation(current, animated: !reduceMotion)
         }
     }
 
@@ -89,6 +100,7 @@ struct EcopontoMapView: UIViewRepresentable {
         private var renderBounds: GeographicBounds?
         private var renderRevision = -1
         private var generation = 0
+        private var returnPointIDs: [ReturnPoint.ID] = []
 
         init(parent: EcopontoMapView) {
             self.parent = parent
@@ -128,6 +140,20 @@ struct EcopontoMapView: UIViewRepresentable {
                 guard !Task.isCancelled, currentGeneration == self.generation, let map else { return }
                 self.apply(items, on: map)
             }
+        }
+
+        /// Return points are few per viewport, so MapKit clusters them on its own.
+        func syncReturnPoints(_ points: [ReturnPoint], on map: MKMapView) {
+            let ids = points.map(\.id)
+            guard ids != returnPointIDs else { return }
+            returnPointIDs = ids
+            let existing = map.annotations.compactMap { $0 as? ReturnPointAnnotation }
+            let wanted = Set(ids)
+            let kept = Set(existing.map(\.point.id))
+            let stale = existing.filter { !wanted.contains($0.point.id) }
+            if !stale.isEmpty { map.removeAnnotations(stale) }
+            let added = points.filter { !kept.contains($0.id) }.map(ReturnPointAnnotation.init(point:))
+            if !added.isEmpty { map.addAnnotations(added) }
         }
 
         private func apply(_ items: [MapPresentationItem], on map: MKMapView) {
@@ -184,6 +210,17 @@ struct EcopontoMapView: UIViewRepresentable {
 
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             if annotation is MKUserLocation { return nil }
+            if let cluster = annotation as? MKClusterAnnotation, cluster.memberAnnotations.first is ReturnPointAnnotation {
+                let view = mapView.dequeueReusableAnnotationView(
+                    withIdentifier: ReturnPointClusterView.reuseID,
+                    for: annotation
+                ) as? ReturnPointClusterView
+                view?.applyCount(cluster.memberAnnotations.count)
+                return view
+            }
+            if annotation is ReturnPointAnnotation {
+                return mapView.dequeueReusableAnnotationView(withIdentifier: ReturnPointMarkerView.reuseID, for: annotation)
+            }
             if annotation is MKClusterAnnotation || annotation is ViewportClusterAnnotation {
                 let identifier = annotation is ViewportClusterAnnotation
                     ? ViewportClusterAnnotation.reuseID
@@ -227,12 +264,16 @@ struct EcopontoMapView: UIViewRepresentable {
             }
             if let pin = view.annotation as? EcopontoAnnotation {
                 parent.selectedID = pin.ecoponto.id
+            } else if let pin = view.annotation as? ReturnPointAnnotation {
+                parent.selectedReturnPoint = pin.point
             }
         }
 
         func mapView(_ mapView: MKMapView, didDeselect view: MKAnnotationView) {
             if view.annotation is EcopontoAnnotation {
                 parent.selectedID = nil
+            } else if let pin = view.annotation as? ReturnPointAnnotation, parent.selectedReturnPoint?.id == pin.point.id {
+                parent.selectedReturnPoint = nil
             }
         }
 

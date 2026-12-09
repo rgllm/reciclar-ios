@@ -13,6 +13,12 @@ enum MapPalette {
         UIColor(red: 0.18, green: 0.47, blue: 0.96, alpha: 1)
     }
 
+    /// Return points follow the deposit system's colours: turquoise with near-black ink,
+    /// a hue no ecoponto state uses. Ink on turquoise is about 10:1.
+    static let returnPointUIColor = UIColor(red: 12 / 255, green: 195 / 255, blue: 215 / 255, alpha: 1)
+    static let returnPointInkUIColor = UIColor(red: 16 / 255, green: 18 / 255, blue: 17 / 255, alpha: 1)
+    static let returnPoint = Color(uiColor: returnPointUIColor)
+
     /// Colour is a secondary cue. Pins also change shape, symbol, and text.
     static func pinUIColor(for availability: SpaceAvailability) -> UIColor {
         switch availability {

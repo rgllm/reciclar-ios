@@ -225,6 +225,25 @@ struct APITileResponseDTO: Decodable, Sendable {
     var has_more: Bool
 }
 
+struct APIReturnPointDTO: Decodable, Sendable {
+    var id: FlexibleIdentifier
+    var name: String
+    var type: String
+    var latitude: Double
+    var longitude: Double
+    var district: String?
+    var municipality: String?
+    var locality: String?
+    var address: String?
+    var postal_code: String?
+    var opening_hours: String?
+}
+
+struct APIReturnPointTileDTO: Decodable, Sendable {
+    var tile: APITileIndexDTO
+    var return_points: [APIReturnPointDTO]
+}
+
 struct APICommunityEventsDTO: Decodable, Sendable {
     var as_of: Date?
     var events: [APICommunityEventDTO]
@@ -375,6 +394,35 @@ enum APILocationMapper {
             tile: SlippyTileCoordinate(z: dto.tile.z, x: dto.tile.x, y: dto.tile.y),
             bounds: bounds,
             page: page
+        )
+    }
+
+    /// Nil when any row is unusable, like a location tile: a partial tile would hide points that exist.
+    static func returnPointTile(from dto: APIReturnPointTileDTO) -> ReturnPointTile? {
+        let points = dto.return_points.compactMap(returnPoint(from:))
+        guard points.count == dto.return_points.count else { return nil }
+        return ReturnPointTile(
+            tile: SlippyTileCoordinate(z: dto.tile.z, x: dto.tile.x, y: dto.tile.y),
+            points: points
+        )
+    }
+
+    static func returnPoint(from dto: APIReturnPointDTO) -> ReturnPoint? {
+        let coordinate = Coordinate(latitude: dto.latitude, longitude: dto.longitude)
+        guard coordinate.isValid,
+              let kind = ReturnPoint.Kind(rawValue: dto.type),
+              let name = UpstreamParsing.absentIfBlank(dto.name) else { return nil }
+        return ReturnPoint(
+            id: dto.id.rawValue,
+            name: name,
+            kind: kind,
+            coordinate: coordinate,
+            district: placeholderToNil(dto.district),
+            municipality: placeholderToNil(dto.municipality),
+            locality: placeholderToNil(dto.locality),
+            address: placeholderToNil(dto.address),
+            postalCode: placeholderToNil(dto.postal_code),
+            openingHours: placeholderToNil(dto.opening_hours)
         )
     }
 

@@ -196,4 +196,26 @@ public enum DevelopmentFixtures {
             community: CommunityStats(locationsWithVisibleIssues: 0, litterOutsideContainers: 0, vandalized: 0)
         )
     }
+
+    /// Synthetic return points next to the synthetic ecopontos. Not real coverage.
+    public static let returnPoints: [ReturnPoint] = [
+        ReturnPoint(
+            id: "dev-return-1",
+            name: "Supermercado Exemplo",
+            kind: .automatic,
+            coordinate: Coordinate(latitude: 10.0031, longitude: 9.9952),
+            locality: "Vila Norte",
+            address: "Rua de Exemplo 1",
+            postalCode: "0000-001",
+            openingHours: "Seg-Dom: 08:00 - 21:00"
+        ),
+        ReturnPoint(
+            id: "dev-return-2",
+            name: "Mercearia Exemplo",
+            kind: .manual,
+            coordinate: Coordinate(latitude: 9.9902, longitude: 10.0071),
+            locality: "Vila Norte",
+            address: "Largo de Exemplo 2"
+        ),
+    ]
 }

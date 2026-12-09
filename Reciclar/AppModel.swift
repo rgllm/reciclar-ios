@@ -20,7 +20,16 @@ final class AppModel {
     }
     var snapshot = LocationSnapshot()
     var filter = LocationFilter()
-    var selectedLocationID: Ecoponto.ID?
+    var selectedLocationID: Ecoponto.ID? {
+        didSet { if selectedLocationID != nil { selectedReturnPoint = nil } }
+    }
+    /// Return points are a separate map layer. The selection keeps the value so the
+    /// sheet stays open while the point pans out of the loaded tiles.
+    var selectedReturnPoint: ReturnPoint? {
+        didSet { if selectedReturnPoint != nil { selectedLocationID = nil } }
+    }
+    var returnPoints: [ReturnPoint] = []
+    var showsReturnPoints = UserDefaults.standard.object(forKey: AppModel.returnPointsKey) as? Bool ?? true
     var favouriteIDs: [String] = []
     var status: RepositoryStatus = .idle
     var lastRefreshError: String?
@@ -38,6 +47,8 @@ final class AppModel {
     private var freshnessTask: Task<Void, Never>?
     private var cacheReady = false
     private var viewportTask: Task<Void, Never>?
+    private var returnPointTask: Task<Void, Never>?
+    private static let returnPointsKey = "map.returnPoints"
     private var viewportPersistTask: Task<Void, Never>?
     private var viewportPersistGeneration = 0
     private var persistedViewport: [Double]?
@@ -239,6 +250,7 @@ final class AppModel {
         viewportGeneration += 1
         let generation = viewportGeneration
         scheduleViewportPersist()
+        refreshReturnPoints(force: force)
         areaComplete = false
         status = .idle
         lastRefreshError = nil
@@ -273,6 +285,37 @@ final class AppModel {
                 lastRefreshError = apiMessage ?? "Não foi possível atualizar esta zona. A informação guardada continua disponível."
                 status = .failed(lastRefreshError!)
             }
+        }
+    }
+
+    func toggleReturnPoints() {
+        showsReturnPoints.toggle()
+        preferences.set(showsReturnPoints, forKey: Self.returnPointsKey)
+        if !showsReturnPoints { selectedReturnPoint = nil }
+        refreshReturnPoints(force: false)
+    }
+
+    /// A failed return-point tile keeps what is loaded and stays quiet: the ecoponto
+    /// refresh owns the map's error banner.
+    private func refreshReturnPoints(force: Bool) {
+        returnPointTask?.cancel()
+        guard showsReturnPoints else {
+            returnPoints = []
+            return
+        }
+        let bounds = visibleBounds
+        let canFetch = !needsZoom
+        returnPointTask = Task {
+            do {
+                try await Task.sleep(for: .milliseconds(force ? 0 : 200))
+                if canFetch {
+                    try? await dependencies.returnPoints.refresh(bounds, now: now, force: force)
+                }
+                try Task.checkCancellation()
+                let next = await dependencies.returnPoints.points(in: bounds).sorted { $0.id < $1.id }
+                try Task.checkCancellation()
+                if next != returnPoints { returnPoints = next }
+            } catch {}
         }
     }
 

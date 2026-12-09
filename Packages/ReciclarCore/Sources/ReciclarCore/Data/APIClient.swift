@@ -37,6 +37,7 @@ public protocol ReciclarAPIClient: Sendable {
     func fetchArea(bounds: GeographicBounds, cursor: String?) async throws -> AreaPage
     func fetchTile(_ tile: SlippyTileCoordinate, cursor: String?) async throws -> TilePage
     func fetchCommunityEvents(bounds: GeographicBounds) async throws -> CommunityEventsPage
+    func fetchReturnPointTile(_ tile: SlippyTileCoordinate) async throws -> ReturnPointTile
     func fetchLocations(ids: [String]) async throws -> LocationIDBatch
     func fetchLocation(id: String) async throws -> LocationDetailResponse
     func submitReport(_ request: IssueSubmissionRequest) async throws -> CommunityEvent
@@ -57,6 +58,8 @@ public actor MockReciclarClient: ReciclarAPIClient {
     public var eventCalls = 0
     public var idBatchCalls: [[String]] = []
     public var scriptedEvents: [CommunityEvent] = []
+    public var returnPoints: [ReturnPoint] = DevelopmentFixtures.returnPoints
+    public var returnPointCalls = 0
     public var nextError: ReciclarAPIError?
     private var extraEvents: [CommunityEvent] = []
     private let clock: @Sendable () -> Date
@@ -108,6 +111,12 @@ public actor MockReciclarClient: ReciclarAPIClient {
         try consumeScriptedFailure()
         _ = bounds
         return CommunityEventsPage(asOf: clock(), events: scriptedEvents + extraEvents)
+    }
+
+    public func fetchReturnPointTile(_ tile: SlippyTileCoordinate) async throws -> ReturnPointTile {
+        returnPointCalls += 1
+        try consumeScriptedFailure()
+        return ReturnPointTile(tile: tile, points: returnPoints.filter { tile.bounds.contains($0.coordinate) })
     }
 
     public func fetchLocations(ids: [String]) async throws -> LocationIDBatch {
@@ -237,6 +246,11 @@ public extension ReciclarAPIClient {
 
     func fetchCommunityEvents(bounds: GeographicBounds) async throws -> CommunityEventsPage {
         _ = bounds
+        throw ReciclarAPIError.unavailable
+    }
+
+    func fetchReturnPointTile(_ tile: SlippyTileCoordinate) async throws -> ReturnPointTile {
+        _ = tile
         throw ReciclarAPIError.unavailable
     }
 
