@@ -36,14 +36,14 @@ permissions:
 jobs:
   upload:
     name: Archive and upload
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - name: Select Xcode 26.6
+      - name: Select Xcode 27.2
         run: |
-          sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+          sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
           if xcodebuild -checkFirstLaunchStatus >/dev/null 2>&1; then
             :
           else
@@ -52,9 +52,9 @@ jobs:
           xcodebuild -version
           version="$(xcodebuild -version | awk 'NR==1 { print $2 }')"
           case "$version" in
-            26.6|26.6.*) ;;
+            27.2|27.2.*) ;;
             *)
-              echo "Expected Xcode 26.6, found ${version}."
+              echo "Expected Xcode 27.2, found ${version}."
               exit 1
               ;;
           esac
