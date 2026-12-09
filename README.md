@@ -14,7 +14,7 @@ Repositório: [rgllm/reciclar-ios](https://github.com/rgllm/reciclar-ios)
 
 ## Desenvolvimento
 
-Xcode 26, iOS 26, só iPhone. Identificador `com.rgllm.reciclar`.
+Xcode 27 (SDK iOS 27), iOS 26 ou mais recente, só iPhone. Identificador `com.rgllm.reciclar`.
 
 ```sh
 xcodegen generate

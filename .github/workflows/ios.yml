@@ -4,9 +4,9 @@ name: iOS
 # Builds and tests Reciclar on a GitHub-hosted macOS runner.
 # Runs on pull requests and on pushes to trunk.
 #
-# project.yml sets the iOS deployment target (26.0). macos-26 is the
-# hosted image that ships Xcode 26, whose iPhoneOS SDK can compile that
-# target. The select step still inspects every installed Xcode and uses the
+# project.yml sets the iOS deployment target (26.0). App Store Connect
+# requires the iOS 27 SDK from April 2027, so jobs run on the xcode-27
+# hosted image (Xcode 27.x). The select step still inspects every installed Xcode and uses the
 # newest one whose iPhoneOS SDK is at least the deployment target. If a
 # runner image has no such Xcode, the step records that, switches to the
 # newest Xcode that is installed, and the xcodebuild steps do not fail the job.
@@ -27,10 +27,10 @@ permissions:
 jobs:
   build:
     name: Build
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Select Xcode
         id: xcode
