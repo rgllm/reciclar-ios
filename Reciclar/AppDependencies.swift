@@ -3,6 +3,7 @@ import Foundation
 
 struct AppDependencies: Sendable {
     var repository: AreaRepository
+    var returnPoints: ReturnPointRepository
     var stats: StatsRepository
     var favourites: FavouritesStore
     var sortingCatalog: SortingCatalog
@@ -26,6 +27,7 @@ struct AppDependencies: Sendable {
                 store: DiskSnapshotStore(directory: support),
                 tileZoom: configuration.tileZoom
             ),
+            returnPoints: ReturnPointRepository(client: client, tileZoom: configuration.tileZoom),
             stats: StatsRepository(
                 client: client,
                 store: DiskStatsStore(directory: support)
@@ -47,6 +49,7 @@ struct AppDependencies: Sendable {
                 client: client,
                 store: InMemorySnapshotStore(snapshot: DevelopmentFixtures.snapshot(at: now))
             ),
+            returnPoints: ReturnPointRepository(client: client),
             stats: StatsRepository(
                 client: client,
                 store: InMemoryStatsStore(),

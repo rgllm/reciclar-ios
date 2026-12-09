@@ -29,6 +29,7 @@ Do not treat `MockReciclarClient` or the fixtures as production coverage.
 | `GET` | `/v1/stats` | Coverage aggregates for Estatísticas |
 | `GET` | `/v1/tiles/11/{x}/{y}` | Slippy-map tile for the visible zone. The only accepted zoom is `MapTilePolicy.zoom` (11). `Cache-Control: public, max-age=300, stale-while-revalidate=3600`, `ETag`, `304` on `If-None-Match`. No community events. `404` falls back to the bbox query. |
 | `GET` | `/v1/community-events?bbox=` | Reports and resolutions inside the viewport. `max-age=60`. |
+| `GET` | `/v1/return-points/tiles/11/{x}/{y}` | Deposit-return points for the visible zone, one response per tile (no cursor). Same zoom, cache headers, and `ETag` as location tiles. |
 | `GET` | `/v1/locations?bbox=` | Viewport fallback when a tile returns `404`. Follow `cursor` until `has_more` is false. The page includes community events. |
 | `GET` | `/v1/locations?ids=` | Up to 50 favourite ids. Body is `{ locations, missing }`. |
 | `GET` | `/v1/locations/{id}` | Single location |
@@ -137,6 +138,25 @@ Accepted aliases on write: `rubbishOutsideContainers`, `vandalised`. Prefer the 
 | `removed_ids` | Delete from the cache. Favourites keep the id and show the data as unavailable |
 | `community_events` | Merge by event `id`. A resolution wins over an older cached report of that category |
 | `scope.kind` | Area pages must be `area` |
+
+## Return points
+
+Places that take back deposit drinks containers: reverse vending machines (`automatic`), counters (`manual`), and kiosks (`kiosk`). They are a separate map layer, not ecopontos: no containers, fill, favourites, reports, or list entries, and their ids are never sent to `/v1/locations`.
+
+- `ReturnPointRepository` loads the z=11 tiles covering the visible zone, in memory only (the URL cache keeps tile bodies and ETags), reuses a tile for 15 minutes, keeps at most 81 tiles, and backs off like the area cache after a failure. A tile `404` is an empty tile.
+- A failed tile keeps what is loaded and shows no error: the ecoponto refresh owns the map banner.
+- Filtros → No mapa → `Pontos de devolução` hides the layer (on by default, stored in `UserDefaults` `map.returnPoints`). Store captures show no return points.
+- The app does not name the data source.
+
+| JSON | Swift (`ReturnPoint`) |
+| --- | --- |
+| `id` | `id` |
+| `name` | `name` (required) |
+| `type` | `kind` (`automatic`, `manual`, `kiosk`). An unknown type rejects the tile |
+| `latitude` / `longitude` | `coordinate` |
+| `district` / `municipality` | `district` / `municipality` (upper case) |
+| `locality`, `address`, `postal_code` | `locality`, `address`, `postalCode` |
+| `opening_hours` | `openingHours`, free `pt-PT` text; the sheet splits it on `|` |
 
 ## Community reports
 

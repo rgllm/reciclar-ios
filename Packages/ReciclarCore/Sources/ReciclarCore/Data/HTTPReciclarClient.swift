@@ -117,6 +117,14 @@ public actor HTTPReciclarClient: ReciclarAPIClient {
         return APILocationMapper.events(from: dto)
     }
 
+    public func fetchReturnPointTile(_ tile: SlippyTileCoordinate) async throws -> ReturnPointTile {
+        let dto: APIReturnPointTileDTO = try await get(path: "/v1/return-points/tiles/\(tile.z)/\(tile.x)/\(tile.y)")
+        guard let page = APILocationMapper.returnPointTile(from: dto), page.tile == tile else {
+            throw ReciclarAPIError.invalidResponse
+        }
+        return page
+    }
+
     public func fetchLocations(ids: [String]) async throws -> LocationIDBatch {
         let ordered = ids.sorted()
         guard !ordered.isEmpty, ordered.count <= MapTilePolicy.favouriteBatchLimit else {

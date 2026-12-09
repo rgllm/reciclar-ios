@@ -16,7 +16,9 @@ enum ReciclarCoreChecks {
         for failure in reportFailures { FileHandle.standardError.write(Data("FAIL report: \(failure)\n".utf8)) }
         let tileFailures = runTileChecks()
         for failure in tileFailures { FileHandle.standardError.write(Data("FAIL tile: \(failure)\n".utf8)) }
-        var failures = areaFailures.count + reportFailures.count + tileFailures.count
+        let returnPointFailures = await runReturnPointChecks()
+        for failure in returnPointFailures { FileHandle.standardError.write(Data("FAIL return point: \(failure)\n".utf8)) }
+        var failures = areaFailures.count + reportFailures.count + tileFailures.count + returnPointFailures.count
 
         func expect(_ condition: Bool, _ message: String, file: StaticString = #fileID, line: UInt = #line) {
             if !condition {

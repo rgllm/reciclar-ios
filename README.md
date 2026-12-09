@@ -8,7 +8,7 @@ Repositório: [rgllm/reciclar-ios](https://github.com/rgllm/reciclar-ios)
 
 ## Separadores
 
-- **Mapa** — ecopontos, filtros, favoritos e direções
+- **Mapa** — ecopontos, pontos de devolução de embalagens com depósito, filtros, favoritos e direções
 - **Separação** — guia para vidro, papel e cartão, e mistura de embalagens
 - **Estatísticas** — totais publicados pela API
 

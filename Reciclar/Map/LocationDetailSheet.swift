@@ -1,5 +1,4 @@
 import ReciclarCore
-import MapKit
 import SwiftUI
 
 struct LocationDetailSheet: View {
@@ -68,21 +67,7 @@ struct LocationDetailSheet: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-            HStack(spacing: 12) {
-                Button(action: openDirections) {
-                    Label("Direções", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
-                        .frame(maxWidth: .infinity, minHeight: 30)
-                }
-                .buttonStyle(.borderedProminent)
-                ShareLink(item: mapsURL) {
-                    Label("Partilhar localização", systemImage: "square.and.arrow.up")
-                        .labelStyle(.iconOnly)
-                        .frame(minWidth: 30, minHeight: 30)
-                }
-                .buttonStyle(.bordered)
-                .accessibilityLabel("Partilhar localização")
-            }
-            .controlSize(.large)
+            PlaceActions(name: location.displayName, coordinate: location.coordinate)
         }
     }
 
@@ -242,15 +227,6 @@ struct LocationDetailSheet: View {
         }
     }
 
-    private var mapsURL: URL {
-        var components = URLComponents(string: "https://maps.apple.com/")!
-        components.queryItems = [
-            URLQueryItem(name: "ll", value: "\(location.coordinate.latitude),\(location.coordinate.longitude)"),
-            URLQueryItem(name: "q", value: location.displayName),
-        ]
-        return components.url!
-    }
-
     private var locationSpaceStatus: LocationSpaceStatus {
         model.filter.spaceStatus(of: location)
     }
@@ -263,12 +239,6 @@ struct LocationDetailSheet: View {
             location.coordinate.latitude,
             location.coordinate.longitude
         )
-    }
-
-    private func openDirections() {
-        let item = MKMapItem(location: CLLocation(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude), address: nil)
-        item.name = location.displayName
-        item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault])
     }
 }
 

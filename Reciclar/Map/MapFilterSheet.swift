@@ -10,6 +10,18 @@ struct MapFilterSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                Section("No mapa") {
+                    Toggle(isOn: Binding(
+                        get: { model.showsReturnPoints },
+                        set: { _ in model.toggleReturnPoints() }
+                    )) {
+                        Label("Pontos de devolução", systemImage: "eurosign.arrow.circlepath")
+                    }
+                    Text("Máquinas e balcões que recebem garrafas e latas com depósito e devolvem o valor.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
                 Section {
                     Text("Com várias categorias escolhidas, só aparecem locais que aceitam todas. ")
                         .font(.subheadline)
@@ -59,7 +71,7 @@ struct MapFilterSheet: View {
                         )
                     }
                     .disabled(model.status == .refreshing || model.status == .loading)
-                    .accessibilityHint("Atualiza os ecopontos e as observações guardados na app.")
+                    .accessibilityHint("Atualiza os ecopontos, os pontos de devolução e as observações guardados na app.")
                 }
 
                 Section {
