@@ -13,6 +13,20 @@ enum AppTab: Hashable {
 @MainActor
 @Observable
 final class AppModel {
+    let alerts = RecyclingAlerts()
+    var savedEntries = UserDefaults.standard.stringArray(forKey: "guide.saved") ?? [] {
+        didSet { preferences.set(savedEntries, forKey: "guide.saved") }
+    }
+    var guideSearches = UserDefaults.standard.stringArray(forKey: "guide.searches") ?? [] {
+        didSet { preferences.set(guideSearches, forKey: "guide.searches") }
+    }
+
+    func rememberSearch(_ query: String) {
+        let term = String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
+        guard !term.isEmpty else { return }
+        guideSearches = [term] + guideSearches.filter { $0.localizedCaseInsensitiveCompare(term) != .orderedSame }.prefix(4)
+    }
+
     @ObservationIgnored lazy var publisher = CompanionPublisher()
     var recentPlaces = UserDefaults.standard.data(forKey: "recentPlaces").flatMap {
         try? JSONDecoder().decode([NearbyPlace].self, from: $0)
@@ -49,11 +63,17 @@ final class AppModel {
     }
     var returnMessage: String?
     var returnKind: ReturnPoint.Kind?
+    var openNow = false
     var visibleReturns: [ReturnPoint] {
         filteredReturns.filter { viewportBounds.contains($0.coordinate) }
     }
     var filteredReturns: [ReturnPoint] {
-        returnPoints.filter { returnKind == nil || $0.kind == returnKind }
+        let time = openNow ? now : nil
+        return returnPoints.filter { point in
+            guard returnKind == nil || point.kind == returnKind else { return false }
+            guard let time else { return true }
+            return point.isOpen(at: time) == true
+        }
     }
     var savedReturns = UserDefaults.standard.data(forKey: "savedReturns").flatMap {
         try? JSONDecoder().decode([ReturnPoint].self, from: $0)
@@ -345,7 +365,12 @@ final class AppModel {
     func toggleReturnPoints() {
         showsReturnPoints.toggle()
         preferences.set(showsReturnPoints, forKey: Self.returnPointsKey)
-        if !showsReturnPoints { selectedReturnPoint = nil; returnsOnly = false }
+        if !showsReturnPoints {
+            selectedReturnPoint = nil
+            returnsOnly = false
+            returnKind = nil
+            openNow = false
+        }
         refreshReturnPoints(force: false)
     }
 
@@ -410,11 +435,13 @@ final class AppModel {
     func resetFilters() {
         returnsOnly = false
         returnKind = nil
+        openNow = false
         filter.reset()
         locationRevision += 1
     }
 
     func toggleFavourite(_ id: String) async {
+        if isFavourite(id) { alerts.disable(id) }
         await dependencies.favourites.toggle(id, at: now)
         favouriteIDs = await dependencies.favourites.identifiers()
         await dependencies.repository.protectFavourites(Set(favouriteIDs))
@@ -609,6 +636,7 @@ final class AppModel {
         snapshot = next
         appliedRevision = revision
         publishPlaces()
+        if !snapshot.isFixtureData { await alerts.update(next.locations) }
     }
 
     private func applyStatistics() async {
@@ -632,6 +660,7 @@ final class AppModel {
         guard !renames.isEmpty else { return }
         for (legacy, published) in renames {
             await dependencies.favourites.replace(legacy, with: published)
+            alerts.rename(legacy, to: published)
             if selectedLocationID == legacy { selectedLocationID = published }
             if reportChooserLocationID == legacy { reportChooserLocationID = published }
             if reportDraft.ecopontoID == legacy { reportDraft.ecopontoID = published }

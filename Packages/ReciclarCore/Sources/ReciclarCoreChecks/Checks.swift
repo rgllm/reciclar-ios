@@ -105,6 +105,9 @@ enum ReciclarCoreChecks {
         func reading(_ percent: Int, age: TimeInterval) -> FillReading {
             FillReading(percentFull: percent, recordedAt: now.addingTimeInterval(-age))
         }
+        expect(FillReadingPolicy.regainedSpace(from: reading(90, age: 2), to: reading(89, age: 1)), "full to available alerts")
+        expect(!FillReadingPolicy.regainedSpace(from: reading(90, age: 1), to: reading(0, age: 2)), "older reading cannot alert")
+        expect(!FillReadingPolicy.regainedSpace(from: reading(89, age: 2), to: reading(0, age: 1)), "available to available stays quiet")
         expect(FillReadingPolicy.status(of: reading(89, age: 1)).availability == .available, "89 percent is available")
         expect(FillReadingPolicy.status(of: reading(90, age: 1)).availability == .noSpace, "exactly 90 percent is not available")
         expect(FillReadingPolicy.status(of: reading(91, age: 1)).availability == .noSpace, "91 percent is not available")
@@ -390,6 +393,7 @@ enum ReciclarCoreChecks {
         expect(production.entries.first { $0.id == "cooking-oil" }?.matchesSearch("OLEO") == true, "production oil search")
         expect(production.entries.first { $0.id == "cooking-oil" }?.categoryIDs.isEmpty == true, "cooking oil is not an ecoponto stream")
         expect(production.entries.first { $0.id == "batteries" }?.destination.contains("pilhas") == true, "batteries name the pilhas container")
+        expect(production.entries.first { $0.id == "volta" }?.matchesSearch("garrafa com depósito") == true, "deposit terminology matches VOLTA")
         expect(production.entries.first { $0.id == "volta" }?.categoryIDs.isEmpty == true, "volta does not open the yellow filter")
         expect(production.entries.first { $0.id == "medicine" }?.categoryIDs.isEmpty == true, "medicine packaging is not forced into glass")
         expect(production.entries.first { $0.id == "drinking-glass" }?.categoryIDs.isEmpty == true, "drinking glasses are not glass packaging")

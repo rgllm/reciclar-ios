@@ -17,9 +17,11 @@
 		31C1523005D268333FACB2D6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6DF556E2BDB5EC7028BDC04C /* Assets.xcassets */; };
 		3D076A77CA3C347EBEE2A45A /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 663F3BF619B716CF81B53B0D /* PrivacyInfo.xcprivacy */; };
 		48F8C01E58F3747E43EF63A6 /* AppDependencies.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BD2005FB6B7F9FF93148A89 /* AppDependencies.swift */; };
+		5795BFB4E44FB24B8A6B3578 /* Reminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A75E4076B722C8BB94456F0 /* Reminders.swift */; };
 		5967F6AD69380CC3E8B392CA /* SortingGuideTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F176553F4FB060E4061E751 /* SortingGuideTabView.swift */; };
 		68FA9263CB505CF3470A4157 /* MapFilterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05CD8827947243F33102D00F /* MapFilterSheet.swift */; };
 		6C57DBD145117FD6C9BA12BE /* ReturnPointDetailSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CEDE94B16A129DE6F35BA87 /* ReturnPointDetailSheet.swift */; };
+		6E1C92B21FDDF8975D4407E8 /* CorrectionButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D347F0D9914237A510D44FA /* CorrectionButton.swift */; };
 		778DC8CFB9827D9D153E7787 /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A09076F2CA995BCF5EC1EE5 /* RootTabView.swift */; };
 		81BD822F1D247F8F9D9D4362 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FD44FDFB504BE38616EC726C /* Assets.xcassets */; };
 		8A409AB46AB749BF1A0AD08C /* MapChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 537BCEB1B86B9042EF8B65F8 /* MapChrome.swift */; };
@@ -102,6 +104,7 @@
 		0B1B12E4706BB5F94FC2970B /* Nearby.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Nearby.swift; sourceTree = "<group>"; };
 		1096D9C784E8515C9786761F /* MapTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapTabView.swift; sourceTree = "<group>"; };
 		13985A1E716DFF946A876DED /* SourceCredit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceCredit.swift; sourceTree = "<group>"; };
+		1D347F0D9914237A510D44FA /* CorrectionButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CorrectionButton.swift; sourceTree = "<group>"; };
 		2A09076F2CA995BCF5EC1EE5 /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootTabView.swift; sourceTree = "<group>"; };
 		306BCE3591029CA4AE4380E5 /* ReturnPointAnnotations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReturnPointAnnotations.swift; sourceTree = "<group>"; };
 		3B9B838ABAEC66EC847A62E1 /* Shortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shortcuts.swift; sourceTree = "<group>"; };
@@ -115,6 +118,7 @@
 		6FE858A5A4B95F98B590EBF6 /* LaunchMeasurement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchMeasurement.swift; sourceTree = "<group>"; };
 		764AC4F5517B2052F668C22A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		77BC62B9B46CFF31FCEEB471 /* CategoryFilterBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryFilterBar.swift; sourceTree = "<group>"; };
+		7A75E4076B722C8BB94456F0 /* Reminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reminders.swift; sourceTree = "<group>"; };
 		7CEDE94B16A129DE6F35BA87 /* ReturnPointDetailSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReturnPointDetailSheet.swift; sourceTree = "<group>"; };
 		7F176553F4FB060E4061E751 /* SortingGuideTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SortingGuideTabView.swift; sourceTree = "<group>"; };
 		984D6DAF2FFE8D9865334B9C /* Reciclar.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Reciclar.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -166,6 +170,7 @@
 				764AC4F5517B2052F668C22A /* Info.plist */,
 				6FE858A5A4B95F98B590EBF6 /* LaunchMeasurement.swift */,
 				06D6594B5DF9AA2165C22CAA /* ReciclarApp.swift */,
+				7A75E4076B722C8BB94456F0 /* Reminders.swift */,
 				2A09076F2CA995BCF5EC1EE5 /* RootTabView.swift */,
 				3B9B838ABAEC66EC847A62E1 /* Shortcuts.swift */,
 				668D5572EE7C87D781272382 /* Location */,
@@ -182,6 +187,7 @@
 			isa = PBXGroup;
 			children = (
 				77BC62B9B46CFF31FCEEB471 /* CategoryFilterBar.swift */,
+				1D347F0D9914237A510D44FA /* CorrectionButton.swift */,
 				3E63407040227197FFD03B4C /* EcopontoMapView.swift */,
 				A1C9FB2F837ACE8363591EF7 /* FavouritesView.swift */,
 				DF066FCEB73B98A1C0DE5399 /* LocationDetailSheet.swift */,
@@ -481,6 +487,7 @@
 				B97B6216E980B3F16AA4AF7B /* AppModel.swift in Sources */,
 				FD6B59E8636EBE2AFF3050A3 /* CategoryFilterBar.swift in Sources */,
 				1F398090CFA018DF5813AF2E /* Companions.swift in Sources */,
+				6E1C92B21FDDF8975D4407E8 /* CorrectionButton.swift in Sources */,
 				A8A6D2BE8F129A74E8158E8E /* EcopontoMapView.swift in Sources */,
 				945E2ECCF549A0C2217783B4 /* FavouritesView.swift in Sources */,
 				B8647162C1D0A1DBBC04A62A /* LaunchMeasurement.swift in Sources */,
@@ -493,6 +500,7 @@
 				A18E378906705DB5346B6080 /* PlaceActions.swift in Sources */,
 				2BB3958551FF331016292C08 /* Places.swift in Sources */,
 				8F819697DF3998EEA58AA5D0 /* ReciclarApp.swift in Sources */,
+				5795BFB4E44FB24B8A6B3578 /* Reminders.swift in Sources */,
 				1D0525468D4E3358BC63E8A6 /* ReturnPointAnnotations.swift in Sources */,
 				6C57DBD145117FD6C9BA12BE /* ReturnPointDetailSheet.swift in Sources */,
 				778DC8CFB9827D9D153E7787 /* RootTabView.swift in Sources */,
@@ -569,7 +577,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -588,7 +596,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.4.0;
+				MARKETING_VERSION = 1.5.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -680,7 +688,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -693,7 +701,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.4.0;
+				MARKETING_VERSION = 1.5.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
