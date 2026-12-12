@@ -14,6 +14,14 @@ struct MapSearchSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                if searchText.isEmpty, !model.recentPlaces.isEmpty {
+                    Section("Vistos recentemente") {
+                        ForEach(model.recentPlaces) { place in
+                            NearbyRow(place: place)
+                        }
+                        Button("Limpar histórico", role: .destructive) { model.recentPlaces = [] }
+                    }
+                }
                 let matches = model.filteredReturns.filter { $0.name.localizedStandardContains(searchText) }
                 if !searchText.isEmpty, !matches.isEmpty {
                     Section("Devoluções nesta zona") {

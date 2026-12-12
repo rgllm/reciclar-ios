@@ -11,6 +11,10 @@
 		12AEF6DC6EB544FCEC55F42E /* MapTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1096D9C784E8515C9786761F /* MapTabView.swift */; };
 		1681FDF205295B3E755E4257 /* ReciclarCore in Frameworks */ = {isa = PBXBuildFile; productRef = 81E7B870E2709491AD45586C /* ReciclarCore */; };
 		1D0525468D4E3358BC63E8A6 /* ReturnPointAnnotations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 306BCE3591029CA4AE4380E5 /* ReturnPointAnnotations.swift */; };
+		1F398090CFA018DF5813AF2E /* Companions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58D4ECC2C5D7B2998C64739D /* Companions.swift */; };
+		23CC1C61DC53743E9B8AF5DF /* ReciclarWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A28533F018D4991D1AF3167F /* ReciclarWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		2BB3958551FF331016292C08 /* Places.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8D8342130F0429CAC177316 /* Places.swift */; };
+		31C1523005D268333FACB2D6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6DF556E2BDB5EC7028BDC04C /* Assets.xcassets */; };
 		3D076A77CA3C347EBEE2A45A /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 663F3BF619B716CF81B53B0D /* PrivacyInfo.xcprivacy */; };
 		48F8C01E58F3747E43EF63A6 /* AppDependencies.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BD2005FB6B7F9FF93148A89 /* AppDependencies.swift */; };
 		5967F6AD69380CC3E8B392CA /* SortingGuideTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F176553F4FB060E4061E751 /* SortingGuideTabView.swift */; };
@@ -22,15 +26,21 @@
 		8AA09A75CA7C395434B07D8E /* LocationDetailSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF066FCEB73B98A1C0DE5399 /* LocationDetailSheet.swift */; };
 		8D92B9EEBEA50693E559070B /* Nearby.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B1B12E4706BB5F94FC2970B /* Nearby.swift */; };
 		8F819697DF3998EEA58AA5D0 /* ReciclarApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06D6594B5DF9AA2165C22CAA /* ReciclarApp.swift */; };
+		92903C7377DE28A729FF3046 /* ReciclarWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01278EB78941F0DA51AFDE2B /* ReciclarWatch.swift */; };
 		945E2ECCF549A0C2217783B4 /* FavouritesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C9FB2F837ACE8363591EF7 /* FavouritesView.swift */; };
+		98B8EE13E0512AB00AF4933D /* Places.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8D8342130F0429CAC177316 /* Places.swift */; };
 		A18E378906705DB5346B6080 /* PlaceActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = B79BF97D28E288973FD4D392 /* PlaceActions.swift */; };
+		A7FEB6F47C86D7C667F883B5 /* Places.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8D8342130F0429CAC177316 /* Places.swift */; };
 		A8A6D2BE8F129A74E8158E8E /* EcopontoMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E63407040227197FFD03B4C /* EcopontoMapView.swift */; };
 		AFD87170D431009C6B37B0E2 /* StatsTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AADB29A40684A3FEBF263513 /* StatsTabView.swift */; };
 		B8647162C1D0A1DBBC04A62A /* LaunchMeasurement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FE858A5A4B95F98B590EBF6 /* LaunchMeasurement.swift */; };
 		B97B6216E980B3F16AA4AF7B /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9908678A5DA484479574E6B9 /* AppModel.swift */; };
 		BF237D9CCD3409EBE240140A /* SourceCredit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13985A1E716DFF946A876DED /* SourceCredit.swift */; };
+		C134D1761F631B6D009E3BCA /* ReciclarWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = F2563DC2AB04AD4865FA245E /* ReciclarWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C58E7637B608E28B808F18B6 /* FavouritesWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = C20626D488B9855E3F45CC40 /* FavouritesWidget.swift */; };
 		C740B4366E2AE6C20899055B /* WasteCategoryPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4156DDD187E1FB6871A4B19D /* WasteCategoryPresentation.swift */; };
 		CF3A804FD52AAF9FC0AC7FE5 /* UserLocationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DFAD47DBFFD6E8F26C7EF8B /* UserLocationService.swift */; };
+		E9D1F60DA2A07F8B85B16B54 /* Shortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B9B838ABAEC66EC847A62E1 /* Shortcuts.swift */; };
 		F5E84F3A04D5EDBA9B6085C0 /* MapSearchSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09B897D70BC2EA9321D5DF59 /* MapSearchSheet.swift */; };
 		FD6B59E8636EBE2AFF3050A3 /* CategoryFilterBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77BC62B9B46CFF31FCEEB471 /* CategoryFilterBar.swift */; };
 /* End PBXBuildFile section */
@@ -43,9 +53,49 @@
 			remoteGlobalIDString = CFCB414984BA015804575A97;
 			remoteInfo = Reciclar;
 		};
+		D3CC471FF29DE32CB4683F71 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 84DBE5B8ADC0F0313EE9EC37 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 61C70A47C55EF52DF27CC8F8;
+			remoteInfo = ReciclarWatch;
+		};
+		F63103B96839B1A7AAB2FC47 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 84DBE5B8ADC0F0313EE9EC37 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8E912A26329D7206E796B45F;
+			remoteInfo = ReciclarWidget;
+		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		117F24297BDB558891C45391 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				C134D1761F631B6D009E3BCA /* ReciclarWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		63D3043E67A315F9ADE14F7F /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				23CC1C61DC53743E9B8AF5DF /* ReciclarWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		01278EB78941F0DA51AFDE2B /* ReciclarWatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReciclarWatch.swift; sourceTree = "<group>"; };
 		05CD8827947243F33102D00F /* MapFilterSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapFilterSheet.swift; sourceTree = "<group>"; };
 		06D6594B5DF9AA2165C22CAA /* ReciclarApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReciclarApp.swift; sourceTree = "<group>"; };
 		09B897D70BC2EA9321D5DF59 /* MapSearchSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapSearchSheet.swift; sourceTree = "<group>"; };
@@ -54,11 +104,14 @@
 		13985A1E716DFF946A876DED /* SourceCredit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceCredit.swift; sourceTree = "<group>"; };
 		2A09076F2CA995BCF5EC1EE5 /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootTabView.swift; sourceTree = "<group>"; };
 		306BCE3591029CA4AE4380E5 /* ReturnPointAnnotations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReturnPointAnnotations.swift; sourceTree = "<group>"; };
+		3B9B838ABAEC66EC847A62E1 /* Shortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shortcuts.swift; sourceTree = "<group>"; };
 		3E63407040227197FFD03B4C /* EcopontoMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EcopontoMapView.swift; sourceTree = "<group>"; };
 		4156DDD187E1FB6871A4B19D /* WasteCategoryPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WasteCategoryPresentation.swift; sourceTree = "<group>"; };
 		4DFAD47DBFFD6E8F26C7EF8B /* UserLocationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserLocationService.swift; sourceTree = "<group>"; };
 		537BCEB1B86B9042EF8B65F8 /* MapChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapChrome.swift; sourceTree = "<group>"; };
+		58D4ECC2C5D7B2998C64739D /* Companions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Companions.swift; sourceTree = "<group>"; };
 		663F3BF619B716CF81B53B0D /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		6DF556E2BDB5EC7028BDC04C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		6FE858A5A4B95F98B590EBF6 /* LaunchMeasurement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchMeasurement.swift; sourceTree = "<group>"; };
 		764AC4F5517B2052F668C22A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		77BC62B9B46CFF31FCEEB471 /* CategoryFilterBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryFilterBar.swift; sourceTree = "<group>"; };
@@ -68,13 +121,18 @@
 		9908678A5DA484479574E6B9 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		9BD2005FB6B7F9FF93148A89 /* AppDependencies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDependencies.swift; sourceTree = "<group>"; };
 		A1C9FB2F837ACE8363591EF7 /* FavouritesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavouritesView.swift; sourceTree = "<group>"; };
+		A28533F018D4991D1AF3167F /* ReciclarWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ReciclarWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AADB29A40684A3FEBF263513 /* StatsTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsTabView.swift; sourceTree = "<group>"; };
 		B79BF97D28E288973FD4D392 /* PlaceActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceActions.swift; sourceTree = "<group>"; };
 		BB55D601F76D809CE79C5B08 /* ReciclarCaptureTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ReciclarCaptureTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C20626D488B9855E3F45CC40 /* FavouritesWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavouritesWidget.swift; sourceTree = "<group>"; };
+		CE760BCEF7C1B44723ABE587 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		D5AEEBF56573641330016453 /* StoreCaptureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreCaptureTests.swift; sourceTree = "<group>"; };
 		DA807276C98BDA9966A02BFB /* ReciclarCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ReciclarCore; path = Packages/ReciclarCore; sourceTree = SOURCE_ROOT; };
 		DBE045985CA78477FE888867 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		DF066FCEB73B98A1C0DE5399 /* LocationDetailSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationDetailSheet.swift; sourceTree = "<group>"; };
+		E8D8342130F0429CAC177316 /* Places.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Places.swift; sourceTree = "<group>"; };
+		F2563DC2AB04AD4865FA245E /* ReciclarWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ReciclarWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		FD44FDFB504BE38616EC726C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -90,15 +148,26 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		1072AE28B84424DEEEC7AB4A /* Watch */ = {
+			isa = PBXGroup;
+			children = (
+				6DF556E2BDB5EC7028BDC04C /* Assets.xcassets */,
+				01278EB78941F0DA51AFDE2B /* ReciclarWatch.swift */,
+			);
+			path = Watch;
+			sourceTree = "<group>";
+		};
 		142F7EA342B8E51D0B366745 /* Reciclar */ = {
 			isa = PBXGroup;
 			children = (
 				9BD2005FB6B7F9FF93148A89 /* AppDependencies.swift */,
 				9908678A5DA484479574E6B9 /* AppModel.swift */,
+				58D4ECC2C5D7B2998C64739D /* Companions.swift */,
 				764AC4F5517B2052F668C22A /* Info.plist */,
 				6FE858A5A4B95F98B590EBF6 /* LaunchMeasurement.swift */,
 				06D6594B5DF9AA2165C22CAA /* ReciclarApp.swift */,
 				2A09076F2CA995BCF5EC1EE5 /* RootTabView.swift */,
+				3B9B838ABAEC66EC847A62E1 /* Shortcuts.swift */,
 				668D5572EE7C87D781272382 /* Location */,
 				1FDC7AE8D0791B8DB23F2BDA /* Map */,
 				405E8858CBCDCEB86A7E82EB /* Resources */,
@@ -134,6 +203,8 @@
 			children = (
 				984D6DAF2FFE8D9865334B9C /* Reciclar.app */,
 				BB55D601F76D809CE79C5B08 /* ReciclarCaptureTests.xctest */,
+				F2563DC2AB04AD4865FA245E /* ReciclarWatch.app */,
+				A28533F018D4991D1AF3167F /* ReciclarWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -162,6 +233,9 @@
 				B153F94CF62EE2748C7FA5E8 /* AppStore */,
 				AC3C952399F3B015F06278B8 /* Packages */,
 				142F7EA342B8E51D0B366745 /* Reciclar */,
+				62ADB0A8A18F33C9DC668647 /* Shared */,
+				1072AE28B84424DEEEC7AB4A /* Watch */,
+				63CAF15F74F5912CBF7F838E /* Widget */,
 				29D8043055BF2D2C27F690D0 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -188,6 +262,23 @@
 				4156DDD187E1FB6871A4B19D /* WasteCategoryPresentation.swift */,
 			);
 			path = Support;
+			sourceTree = "<group>";
+		};
+		62ADB0A8A18F33C9DC668647 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				E8D8342130F0429CAC177316 /* Places.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		63CAF15F74F5912CBF7F838E /* Widget */ = {
+			isa = PBXGroup;
+			children = (
+				C20626D488B9855E3F45CC40 /* FavouritesWidget.swift */,
+				CE760BCEF7C1B44723ABE587 /* Info.plist */,
+			);
+			path = Widget;
 			sourceTree = "<group>";
 		};
 		668D5572EE7C87D781272382 /* Location */ = {
@@ -217,6 +308,41 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		61C70A47C55EF52DF27CC8F8 /* ReciclarWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AFBD7F8C2C34474A49EEBA77 /* Build configuration list for PBXNativeTarget "ReciclarWatch" */;
+			buildPhases = (
+				820558B3F862A0D6389C53E7 /* Sources */,
+				D64AF3967399BA58AA42C3DF /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ReciclarWatch;
+			packageProductDependencies = (
+			);
+			productName = ReciclarWatch;
+			productReference = F2563DC2AB04AD4865FA245E /* ReciclarWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		8E912A26329D7206E796B45F /* ReciclarWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2141CDD759611E72BCF7C58A /* Build configuration list for PBXNativeTarget "ReciclarWidget" */;
+			buildPhases = (
+				CFCC7E0CB5299394EB36033D /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ReciclarWidget;
+			packageProductDependencies = (
+			);
+			productName = ReciclarWidget;
+			productReference = A28533F018D4991D1AF3167F /* ReciclarWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		A3E658E430212A042821C4AF /* ReciclarCaptureTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 578B971BDBE1F3F9C5410CF8 /* Build configuration list for PBXNativeTarget "ReciclarCaptureTests" */;
@@ -242,10 +368,14 @@
 				A6F557EFE11637F4A4E26E73 /* Sources */,
 				4B92D3E4A7D3D3EDEC1644CA /* Resources */,
 				83CBD1C90BED3890422D48A4 /* Frameworks */,
+				63D3043E67A315F9ADE14F7F /* Embed Foundation Extensions */,
+				117F24297BDB558891C45391 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				5B89EF50126B9C77292ECF3E /* PBXTargetDependency */,
+				F6437796B8F93191A09299F7 /* PBXTargetDependency */,
 			);
 			name = Reciclar;
 			packageProductDependencies = (
@@ -264,6 +394,12 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					61C70A47C55EF52DF27CC8F8 = {
+						DevelopmentTeam = F86KMMECSR;
+					};
+					8E912A26329D7206E796B45F = {
+						DevelopmentTeam = F86KMMECSR;
+					};
 					A3E658E430212A042821C4AF = {
 						DevelopmentTeam = F86KMMECSR;
 						ProvisioningStyle = Automatic;
@@ -292,6 +428,8 @@
 			projectRoot = "";
 			targets = (
 				CFCB414984BA015804575A97 /* Reciclar */,
+				8E912A26329D7206E796B45F /* ReciclarWidget */,
+				61C70A47C55EF52DF27CC8F8 /* ReciclarWatch */,
 				A3E658E430212A042821C4AF /* ReciclarCaptureTests */,
 			);
 		};
@@ -307,6 +445,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D64AF3967399BA58AA42C3DF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				31C1523005D268333FACB2D6 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -318,6 +464,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		820558B3F862A0D6389C53E7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				98B8EE13E0512AB00AF4933D /* Places.swift in Sources */,
+				92903C7377DE28A729FF3046 /* ReciclarWatch.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A6F557EFE11637F4A4E26E73 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -325,6 +480,7 @@
 				48F8C01E58F3747E43EF63A6 /* AppDependencies.swift in Sources */,
 				B97B6216E980B3F16AA4AF7B /* AppModel.swift in Sources */,
 				FD6B59E8636EBE2AFF3050A3 /* CategoryFilterBar.swift in Sources */,
+				1F398090CFA018DF5813AF2E /* Companions.swift in Sources */,
 				A8A6D2BE8F129A74E8158E8E /* EcopontoMapView.swift in Sources */,
 				945E2ECCF549A0C2217783B4 /* FavouritesView.swift in Sources */,
 				B8647162C1D0A1DBBC04A62A /* LaunchMeasurement.swift in Sources */,
@@ -335,10 +491,12 @@
 				12AEF6DC6EB544FCEC55F42E /* MapTabView.swift in Sources */,
 				8D92B9EEBEA50693E559070B /* Nearby.swift in Sources */,
 				A18E378906705DB5346B6080 /* PlaceActions.swift in Sources */,
+				2BB3958551FF331016292C08 /* Places.swift in Sources */,
 				8F819697DF3998EEA58AA5D0 /* ReciclarApp.swift in Sources */,
 				1D0525468D4E3358BC63E8A6 /* ReturnPointAnnotations.swift in Sources */,
 				6C57DBD145117FD6C9BA12BE /* ReturnPointDetailSheet.swift in Sources */,
 				778DC8CFB9827D9D153E7787 /* RootTabView.swift in Sources */,
+				E9D1F60DA2A07F8B85B16B54 /* Shortcuts.swift in Sources */,
 				5967F6AD69380CC3E8B392CA /* SortingGuideTabView.swift in Sources */,
 				BF237D9CCD3409EBE240140A /* SourceCredit.swift in Sources */,
 				AFD87170D431009C6B37B0E2 /* StatsTabView.swift in Sources */,
@@ -347,13 +505,32 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		CFCC7E0CB5299394EB36033D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C58E7637B608E28B808F18B6 /* FavouritesWidget.swift in Sources */,
+				A7FEB6F47C86D7C667F883B5 /* Places.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		5B89EF50126B9C77292ECF3E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 8E912A26329D7206E796B45F /* ReciclarWidget */;
+			targetProxy = F63103B96839B1A7AAB2FC47 /* PBXContainerItemProxy */;
+		};
 		C89E1294145F184E999F60D3 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = CFCB414984BA015804575A97 /* Reciclar */;
 			targetProxy = 5E08EACA935DAF2268D92E9B /* PBXContainerItemProxy */;
+		};
+		F6437796B8F93191A09299F7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 61C70A47C55EF52DF27CC8F8 /* ReciclarWatch */;
+			targetProxy = D3CC471FF29DE32CB4683F71 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -392,7 +569,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -411,12 +588,11 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.3.0;
+				MARKETING_VERSION = 1.4.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_STRICT_CONCURRENCY = complete;
@@ -425,10 +601,31 @@
 			};
 			name = Debug;
 		};
+		2F752967801A817AE25C004A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Reciclar.entitlements;
+				DEVELOPMENT_TEAM = F86KMMECSR;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Widget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Reciclar;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.rgllm.reciclar.widget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		3842FDC8E219EECED74B888D /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Reciclar.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				DEVELOPMENT_TEAM = F86KMMECSR;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -483,7 +680,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -496,11 +693,10 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.3.0;
+				MARKETING_VERSION = 1.4.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_STRICT_CONCURRENCY = complete;
@@ -508,6 +704,23 @@
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
+		};
+		6D5B352A5F2254D4047E06E5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				DEVELOPMENT_TEAM = F86KMMECSR;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Reciclar;
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.rgllm.reciclar;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rgllm.reciclar.watchkitapp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
 		};
 		9C6F50A89524D70904FD0262 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -528,6 +741,26 @@
 				TEST_TARGET_NAME = Reciclar;
 			};
 			name = Debug;
+		};
+		A3F357CCD07A0B1D94990336 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Reciclar.entitlements;
+				DEVELOPMENT_TEAM = F86KMMECSR;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Widget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Reciclar;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.rgllm.reciclar.widget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
 		};
 		AB28D6CA2CEF791330219F77 /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -553,6 +786,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Reciclar.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				DEVELOPMENT_TEAM = F86KMMECSR;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -573,9 +807,35 @@
 			};
 			name = Debug;
 		};
+		FE96F0957FA0A52AD15A7707 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				DEVELOPMENT_TEAM = F86KMMECSR;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Reciclar;
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.rgllm.reciclar;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rgllm.reciclar.watchkitapp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		2141CDD759611E72BCF7C58A /* Build configuration list for PBXNativeTarget "ReciclarWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2F752967801A817AE25C004A /* Debug */,
+				A3F357CCD07A0B1D94990336 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		578B971BDBE1F3F9C5410CF8 /* Build configuration list for PBXNativeTarget "ReciclarCaptureTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -590,6 +850,15 @@
 			buildConfigurations = (
 				267E230E509D43E9FBD209C5 /* Debug */,
 				46182BBB0129A3A56E71D679 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		AFBD7F8C2C34474A49EEBA77 /* Build configuration list for PBXNativeTarget "ReciclarWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6D5B352A5F2254D4047E06E5 /* Debug */,
+				FE96F0957FA0A52AD15A7707 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

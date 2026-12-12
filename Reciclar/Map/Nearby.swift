@@ -1,7 +1,7 @@
 import ReciclarCore
 import SwiftUI
 
-enum NearbyPlace: Identifiable {
+enum NearbyPlace: Identifiable, Codable {
     case recycling(Ecoponto)
     case deposit(ReturnPoint)
 
@@ -40,7 +40,8 @@ struct NearbyRow: View {
                 model.userStartedBrowsing()
                 model.chooseArea(place.coordinate)
                 switch place {
-                case .recycling(let location): model.selectedLocationID = location.id
+                case .recycling(let location):
+                    if model.snapshot.location(id: location.id) != nil { model.selectedLocationID = location.id }
                 case .deposit(let point): model.selectedReturnPoint = point
                 }
             } label: {
