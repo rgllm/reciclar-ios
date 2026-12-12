@@ -28,6 +28,9 @@ func runReturnPointChecks() async -> [String] {
     StubURLProtocol.lock.withLock { StubURLProtocol.handler = { _ in (200, body()) } }
     do {
         let page = try await client.fetchReturnPointTile(tile)
+        let saved = try JSONEncoder().encode(page.points)
+        let restored = try JSONDecoder().decode([ReturnPoint].self, from: saved)
+        check(restored == page.points, "saved returns preserve kind, address and hours")
         let url = StubURLProtocol.lock.withLock { StubURLProtocol.lastURL }
         check(url == "https://ecopontos-api.rgllm.workers.dev/v1/return-points/tiles/11/972/784", "return point tile path")
         check(page.points.count == 2, "both return points decoded")

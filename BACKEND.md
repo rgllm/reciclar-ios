@@ -36,7 +36,7 @@ Do not treat `MockReciclarClient` or the fixtures as production coverage.
 | `POST` | `/v1/locations/{id}/reports` | Community issue report |
 | `POST` | `/v1/locations/{id}/reports/{category}/resolve` | Resolve one issue category |
 
-The app does not call `GET /v1/sync`, full snapshot pages, or `updated_since` deltas.
+Source credits use `GET /v1/sync` on demand with a one-day cache. The app does not call full snapshot pages, or `updated_since` deltas.
 
 ### Area cache
 
@@ -141,7 +141,7 @@ Accepted aliases on write: `rubbishOutsideContainers`, `vandalised`. Prefer the 
 
 ## Return points
 
-Places that take back deposit drinks containers: reverse vending machines (`automatic`), counters (`manual`), and kiosks (`kiosk`). They are a separate map layer, not ecopontos: no containers, fill, favourites, reports, or list entries, and their ids are never sent to `/v1/locations`.
+Places that take back deposit drinks containers: reverse vending machines (`automatic`), counters (`manual`), and kiosks (`kiosk`). They are a separate map layer, not ecopontos: no containers, fill or reports. Favourites store local copies separately, and their ids are never sent to `/v1/locations`.
 
 - `ReturnPointRepository` loads the z=11 tiles covering the visible zone, in memory only (the URL cache keeps tile bodies and ETags), reuses a tile for 15 minutes, keeps at most 81 tiles, and backs off like the area cache after a failure. A tile `404` is an empty tile.
 - A failed tile keeps what is loaded and shows no error: the ecoponto refresh owns the map banner.

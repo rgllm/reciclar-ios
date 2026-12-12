@@ -42,6 +42,12 @@ struct ReturnPointDetailSheet: View {
             .navigationTitle("Ponto de devolução")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    let saved = model.savedReturns.contains { $0.id == point.id }
+                    Button(saved ? "Remover dos favoritos" : "Guardar nos favoritos", systemImage: saved ? "star.fill" : "star") {
+                        model.toggleSavedReturn(point)
+                    }
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Fechar", systemImage: "xmark") {
                         model.selectedReturnPoint = nil

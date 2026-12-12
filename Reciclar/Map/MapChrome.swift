@@ -63,7 +63,7 @@ enum MapPinPresentation {
 enum MapLoadCopy {
     static func title(_ reason: MapEmptyReason) -> String {
         switch reason {
-        case .zoomIn: "Aproxima o mapa para ver ecopontos"
+        case .zoomIn: "Aproxima o mapa para ver os pontos"
         case .noLocations: "Sem ecopontos nesta zona"
         case .loading: "A carregar ecopontos"
         case .noCachedData: "Esta zona ainda não está guardada"
@@ -75,7 +75,7 @@ enum MapLoadCopy {
     static func detail(_ reason: MapEmptyReason, error: String?) -> String {
         switch reason {
         case .zoomIn:
-            "Carregamos os ecopontos da zona que estás a ver."
+            "Carregamos os pontos da zona que estás a ver."
         case .noLocations:
             "Esta zona foi carregada e a fonte não tem ecopontos aqui. A cobertura disponível é limitada."
         case .loading:

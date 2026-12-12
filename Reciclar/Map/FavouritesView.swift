@@ -8,11 +8,17 @@ struct FavouritesView: View {
     var body: some View {
         NavigationStack {
             List {
-                if model.favouriteIDs.isEmpty {
+                ForEach(model.savedReturns) { point in
+                    NearbyRow(place: .deposit(point))
+                        .swipeActions {
+                            Button("Remover", role: .destructive) { model.toggleSavedReturn(point) }
+                        }
+                }
+                if model.favouriteIDs.isEmpty && model.savedReturns.isEmpty {
                     ContentUnavailableView(
                         "Sem favoritos",
                         systemImage: "star",
-                        description: Text("Podes guardar um ecoponto a partir dos detalhes. Isto não significa que tenha espaço.")
+                        description: Text("Podes guardar um ecoponto ou ponto de devolução a partir dos detalhes. Isto não significa que tenha espaço.")
                     )
                 } else {
                     ForEach(model.favouriteIDs, id: \.self) { id in
@@ -75,32 +81,35 @@ struct LocationListView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
-    private var locations: [Ecoponto] { model.visibleListLocations }
+    private var origin: Coordinate? {
+        model.locationService.showsUserLocation ? model.locationService.displayFix?.coordinate : nil
+    }
+
+    private var places: [(place: NearbyPlace, distance: Double)] {
+        let centre = origin ?? Coordinate(latitude: model.mapRegion.center.latitude, longitude: model.mapRegion.center.longitude)
+        let items = model.visibleListLocations.map(NearbyPlace.recycling) + model.visibleReturns.map(NearbyPlace.deposit)
+        return items.map { (place: $0, distance: Geodesy.distanceInMeters(from: centre, to: $0.coordinate)) }
+            .sorted { ($0.distance, $0.place.id) < ($1.distance, $1.place.id) }
+    }
 
     var body: some View {
         NavigationStack {
+            let results = places
             Group {
-                if locations.isEmpty {
+                if results.isEmpty {
                     emptyState
                 } else {
-                    List(locations) { location in
-                        Button {
-                            model.selectedLocationID = location.id
-                            model.mapRegion = .fitting([location.coordinate])
-                            dismiss()
-                        } label: {
-                            LocationRow(
-                                location: location,
-                                issues: model.visibleIssues(for: location),
-                                space: model.filter.spaceStatus(of: location),
-                                now: model.now
-                            )
+                    List {
+                        Section(origin == nil ? "Distância ao centro do mapa" : "Distância à tua posição") {
+                            ForEach(results, id: \.place.id) { item in
+                                NearbyRow(place: item.place, distance: item.distance)
+                            }
                         }
-                        .foregroundStyle(.primary)
                     }
                 }
             }
-            .navigationTitle("Lista")
+            .navigationTitle("Nesta zona")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Fechar") { dismiss() }
@@ -137,9 +146,9 @@ struct LocationListView: View {
             )
         } else {
             ContentUnavailableView(
-                "Sem ecopontos para mostrar",
+                "Sem pontos para mostrar",
                 systemImage: "mappin.slash",
-                description: Text("Não há ecopontos nesta vista.")
+                description: Text("Experimenta outra zona ou altera os filtros.")
             )
         }
     }

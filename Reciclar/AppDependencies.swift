@@ -61,7 +61,7 @@ struct AppDependencies: Sendable {
         )
     }
 
-    private static var resolvedBaseURL: URL {
+    static var resolvedBaseURL: URL {
         #if DEBUG
         if let override = ProcessInfo.processInfo.environment["ECOPONTOS_API_BASE"],
            let url = URL(string: override) {

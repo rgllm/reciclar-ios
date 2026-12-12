@@ -2,13 +2,13 @@
 
 Aplicação iOS gratuita para encontrar ecopontos em Portugal e saber onde colocar resíduos domésticos.
 
-O mapa, os níveis de enchimento e as estatísticas vêm da Reciclar API (`https://ecopontos-api.rgllm.workers.dev`). A app não pede conta nem início de sessão. A cobertura não é de todo o país.
+O mapa, os níveis de enchimento e as estatísticas vêm da Reciclar API (`https://ecopontos-api.rgllm.workers.dev`). A app não pede conta nem início de sessão. A cobertura é parcial e inclui dados municipais. A ficha de cada ecoponto apresenta as fontes e licenças disponíveis.
 
 Repositório: [rgllm/reciclar-ios](https://github.com/rgllm/reciclar-ios)
 
 ## Separadores
 
-- **Mapa** — ecopontos, pontos de devolução de embalagens com depósito, filtros, favoritos e direções
+- **Mapa** — mapa e lista por distância, pesquisa de lojas na zona, filtros por material e tipo de devolução, favoritos, partilha e direções
 - **Separação** — guia para vidro, papel e cartão, e mistura de embalagens
 - **Estatísticas** — totais publicados pela API
 

@@ -295,10 +295,14 @@ struct SortingGuideDetailView: View {
                 .padding(.vertical, 4)
             }
 
-            if !entry.isOutOfScope, !entry.categoryIDs.isEmpty {
+            if entry.id == "volta" || (!entry.isOutOfScope && !entry.categoryIDs.isEmpty) {
                 Section {
                     Button {
-                        model.openMap(categories: entry.categoryIDs)
+                        if entry.id == "volta" {
+                            model.openReturns()
+                        } else {
+                            model.openMap(categories: entry.categoryIDs)
+                        }
                     } label: {
                         Label("Ver no mapa", systemImage: "map")
                             .frame(maxWidth: .infinity)
@@ -309,7 +313,7 @@ struct SortingGuideDetailView: View {
                 }
             }
 
-            if !entry.isOutOfScope, entry.categoryIDs.isEmpty {
+            if entry.id != "volta", !entry.isOutOfScope, entry.categoryIDs.isEmpty {
                 Section {
                     Text("Este destino não faz parte do mapa de ecopontos.")
                         .font(.subheadline)

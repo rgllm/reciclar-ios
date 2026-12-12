@@ -16,6 +16,11 @@ struct CategoryFilterBar: View {
                     onOpenFilters()
                 }
 
+                if model.returnsOnly {
+                    MapFilterChip(title: "Só devoluções", systemImage: "xmark", isSelected: true) {
+                        model.resetFilters()
+                    }
+                }
                 ForEach(model.filterChips) { chip in
                     let selected = model.filter.requiredTokens.contains(chip.token)
                     MapFilterChip(
