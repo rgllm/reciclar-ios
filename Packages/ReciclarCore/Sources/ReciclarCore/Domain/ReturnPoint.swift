@@ -1,9 +1,9 @@
 import Foundation
 
 /// A place that takes back deposit drinks containers. Not an ecoponto: it has no
-/// containers, fill readings, favourites, or community reports.
-public struct ReturnPoint: Identifiable, Hashable, Sendable {
-    public enum Kind: String, CaseIterable, Sendable {
+/// containers, fill readings, or community reports.
+public struct ReturnPoint: Identifiable, Hashable, Codable, Sendable {
+    public enum Kind: String, CaseIterable, Codable, Sendable {
         case automatic
         case manual
         case kiosk

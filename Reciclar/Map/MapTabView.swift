@@ -18,7 +18,7 @@ struct MapTabView: View {
                 revision: model.locationRevision,
                 filter: model.filter,
                 selectedID: $model.selectedLocationID,
-                returnPoints: model.returnPoints,
+                returnPoints: model.filteredReturns,
                 selectedReturnPoint: $model.selectedReturnPoint,
                 region: $model.mapRegion,
                 showsUserLocation: model.locationService.showsUserLocation,
@@ -51,8 +51,13 @@ struct MapTabView: View {
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         .overlay(alignment: .topLeading) {
-            MapCircleButton(systemImage: "star", accessibilityLabel: "Favoritos") {
-                model.isShowingFavourites = true
+            HStack {
+                MapCircleButton(systemImage: "star", accessibilityLabel: "Favoritos") {
+                    model.isShowingFavourites = true
+                }
+                MapCircleButton(systemImage: "list.bullet", accessibilityLabel: "Lista") {
+                    model.isShowingList = true
+                }
             }
             .padding(.top, 8)
             .padding(.leading, 16)
@@ -69,9 +74,11 @@ struct MapTabView: View {
                 if (model.status == .refreshing || model.status == .loading), model.mapEmptyReason == nil {
                     MapToast(text: "A atualizar…")
                 }
-                if let reason = model.mapEmptyReason {
+                if model.returnsOnly, let message = model.returnMessage {
+                    MapToast(text: message)
+                } else if let reason = model.mapEmptyReason {
                     MapStatusBanner(reason: reason)
-                } else if let error = model.lastRefreshError, !model.snapshot.locations.isEmpty {
+                } else if !model.returnsOnly, let error = model.lastRefreshError, !model.snapshot.locations.isEmpty {
                     MapToast(text: error)
                         .padding(.horizontal, 24)
                 }
@@ -82,7 +89,7 @@ struct MapTabView: View {
                     MapToast(text: feedback)
                         .padding(.horizontal, 24)
                 }
-                if model.mapEmptyReason == nil, !hidesNoReadingLegend {
+                if !model.returnsOnly, model.mapEmptyReason == nil, !hidesNoReadingLegend {
                     NoReadingLegend()
                         .padding(.horizontal, 16)
                 }

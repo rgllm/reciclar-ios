@@ -14,6 +14,14 @@ struct MapSearchSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                let matches = model.filteredReturns.filter { $0.name.localizedStandardContains(searchText) }
+                if !searchText.isEmpty, !matches.isEmpty {
+                    Section("Devoluções nesta zona") {
+                        ForEach(matches) { point in
+                            NearbyRow(place: .deposit(point))
+                        }
+                    }
+                }
                 if searchText.trimmingCharacters(in: .whitespacesAndNewlines).count < 3 {
                     Text("Escreve pelo menos 3 letras para procurar um lugar ou uma morada. Não precisas de autorizar a localização.")
                         .font(.subheadline)
@@ -23,7 +31,7 @@ struct MapSearchSheet: View {
                     ProgressView("A pesquisar…")
                 } else if searchFailed {
                     ContentUnavailableView("Não foi possível pesquisar", systemImage: "wifi.exclamationmark", description: Text("Verifica a ligação e tenta novamente."))
-                } else if searchResults.isEmpty {
+                } else if searchResults.isEmpty && matches.isEmpty {
                     ContentUnavailableView(
                         "Sem resultados",
                         systemImage: "mappin.slash",
@@ -50,7 +58,7 @@ struct MapSearchSheet: View {
             }
             .navigationTitle("Pesquisar")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $searchText, prompt: "Lugar ou morada")
+            .searchable(text: $searchText, prompt: "Lugar, loja ou morada")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Fechar") { dismiss() }

@@ -29,6 +29,42 @@ final class AppModel {
         didSet { if selectedReturnPoint != nil { selectedLocationID = nil } }
     }
     var returnPoints: [ReturnPoint] = []
+    var returnsOnly = false {
+        didSet {
+            if returnsOnly { filter.reset() }
+            locationRevision += 1
+        }
+    }
+    var returnMessage: String?
+    var returnKind: ReturnPoint.Kind?
+    var visibleReturns: [ReturnPoint] {
+        filteredReturns.filter { viewportBounds.contains($0.coordinate) }
+    }
+    var filteredReturns: [ReturnPoint] {
+        returnPoints.filter { returnKind == nil || $0.kind == returnKind }
+    }
+    var savedReturns = UserDefaults.standard.data(forKey: "savedReturns").flatMap {
+        try? JSONDecoder().decode([ReturnPoint].self, from: $0)
+    } ?? [] {
+        didSet { preferences.set(try? JSONEncoder().encode(savedReturns), forKey: "savedReturns") }
+    }
+
+    func toggleSavedReturn(_ point: ReturnPoint) {
+        if savedReturns.contains(where: { $0.id == point.id }) {
+            savedReturns.removeAll { $0.id == point.id }
+        } else {
+            savedReturns.append(point)
+        }
+    }
+
+    func openReturns() {
+        resetFilters()
+        if !showsReturnPoints { toggleReturnPoints() }
+        returnsOnly = true
+        selectedLocationID = nil
+        selectedTab = .map
+    }
+
     var showsReturnPoints = UserDefaults.standard.object(forKey: AppModel.returnPointsKey) as? Bool ?? true
     var favouriteIDs: [String] = []
     var status: RepositoryStatus = .idle
@@ -97,11 +133,13 @@ final class AppModel {
     var sortingCatalog: SortingCatalog { dependencies.sortingCatalog }
 
     var visibleListLocations: [Ecoponto] {
-        let bounds = visibleBounds
+        guard !returnsOnly else { return [] }
+        let bounds = viewportBounds
         return MapPresentationPolicy.listLocations(
             from: spatialIndex.locations(in: bounds),
             in: bounds,
-            filter: filter
+            filter: filter,
+            limit: .max
         )
     }
 
@@ -113,6 +151,7 @@ final class AppModel {
     var needsZoom: Bool { !viewportBounds.isValid || viewportBounds.maximumDimensionKilometres > 20 }
 
     var mapEmptyReason: MapEmptyReason? {
+        if !needsZoom && (returnsOnly || !visibleReturns.isEmpty) { return nil }
         switch MapLoadPresentationPolicy.presentation(
             needsZoom: needsZoom,
             visibleLocationCount: visibleListLocations.count,
@@ -291,7 +330,7 @@ final class AppModel {
     func toggleReturnPoints() {
         showsReturnPoints.toggle()
         preferences.set(showsReturnPoints, forKey: Self.returnPointsKey)
-        if !showsReturnPoints { selectedReturnPoint = nil }
+        if !showsReturnPoints { selectedReturnPoint = nil; returnsOnly = false }
         refreshReturnPoints(force: false)
     }
 
@@ -299,6 +338,7 @@ final class AppModel {
     /// refresh owns the map's error banner.
     private func refreshReturnPoints(force: Bool) {
         returnPointTask?.cancel()
+        returnMessage = nil
         guard showsReturnPoints else {
             returnPoints = []
             return
@@ -309,12 +349,24 @@ final class AppModel {
             do {
                 try await Task.sleep(for: .milliseconds(force ? 0 : 200))
                 if canFetch {
-                    try? await dependencies.returnPoints.refresh(bounds, now: now, force: force)
+                    do {
+                        try await dependencies.returnPoints.refresh(bounds, now: now, force: force)
+                    } catch {
+                        guard !Task.isCancelled else { return }
+                        returnMessage = "Não foi possível atualizar os pontos de devolução."
+                    }
                 }
                 try Task.checkCancellation()
                 let next = await dependencies.returnPoints.points(in: bounds).sorted { $0.id < $1.id }
                 try Task.checkCancellation()
-                if next != returnPoints { returnPoints = next }
+                if canFetch, returnMessage == nil, !next.contains(where: { viewportBounds.contains($0.coordinate) }) {
+                    returnMessage = "Sem pontos de devolução nesta zona."
+                }
+                if next != returnPoints {
+                    returnPoints = next
+                    let updated = savedReturns.map { saved in next.first { $0.id == saved.id } ?? saved }
+                    if updated != savedReturns { savedReturns = updated }
+                }
             } catch {}
         }
     }
@@ -325,6 +377,7 @@ final class AppModel {
     }
 
     func toggleToken(_ token: LocationFilterToken) {
+        returnsOnly = false
         filter.toggle(token)
         if let selected = selectedLocation, !filter.matches(selected) {
             selectedLocationID = nil
@@ -333,11 +386,14 @@ final class AppModel {
     }
 
     func toggleSpaceAvailable() {
+        returnsOnly = false
         filter.requiresSpaceAvailable.toggle()
         locationRevision += 1
     }
 
     func resetFilters() {
+        returnsOnly = false
+        returnKind = nil
         filter.reset()
         locationRevision += 1
     }
@@ -359,6 +415,7 @@ final class AppModel {
     }
 
     func openMap(categories: Set<WasteCategory.ID>) {
+        returnsOnly = false
         var tokens = Set<LocationFilterToken>()
         for id in categories {
             if id == WasteCategory.sampleGlass.id {
@@ -506,7 +563,7 @@ final class AppModel {
         }
     }
 
-    func mapIndex() -> SpatialIndex { spatialIndex }
+    func mapIndex() -> SpatialIndex { returnsOnly ? SpatialIndex() : spatialIndex }
 
     private func applySnapshot(fitIfNeeded: Bool) async {
         let (next, revision) = await dependencies.repository.currentState()

@@ -8,6 +8,7 @@ struct MapFilterSheet: View {
     var onShowFavourites: () -> Void
 
     var body: some View {
+        @Bindable var model = model
         NavigationStack {
             List {
                 Section("No mapa") {
@@ -16,6 +17,15 @@ struct MapFilterSheet: View {
                         set: { _ in model.toggleReturnPoints() }
                     )) {
                         Label("Pontos de devolução", systemImage: "eurosign.arrow.circlepath")
+                    }
+                    if model.showsReturnPoints {
+                        Toggle("Só pontos de devolução", isOn: $model.returnsOnly)
+                        Picker("Tipo", selection: $model.returnKind) {
+                            Text("Todos").tag(ReturnPoint.Kind?.none)
+                            ForEach(ReturnPoint.Kind.allCases, id: \.self) { kind in
+                                Text(kind.portugueseLabel).tag(Optional(kind))
+                            }
+                        }
                     }
                     Text("Máquinas e balcões que recebem garrafas e latas com depósito e devolvem o valor.")
                         .font(.footnote)
@@ -75,7 +85,7 @@ struct MapFilterSheet: View {
                 }
 
                 Section {
-                    Button("Lista de ecopontos visíveis", systemImage: "list.bullet") {
+                    Button("Lista de pontos visíveis", systemImage: "list.bullet") {
                         dismiss()
                         onShowList()
                     }
@@ -85,7 +95,7 @@ struct MapFilterSheet: View {
                     }
                 }
 
-                if model.filter.isActive {
+                if model.filter.isActive || model.returnsOnly || model.returnKind != nil {
                     Section {
                         Button("Limpar filtros", systemImage: "xmark.circle") {
                             model.resetFilters()

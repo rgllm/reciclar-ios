@@ -212,8 +212,11 @@ struct LocationDetailSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Sobre este ecoponto", systemImage: "info.circle").font(.headline)
             VStack(alignment: .leading, spacing: 10) {
+                ForEach(Set(location.containers.compactMap(\.typeDescription)).sorted(), id: \.self) { type in
+                    Text(type)
+                }
                 if let provenance = location.provenance.userFacingLabel {
-                    Text(provenance)
+                    SourceCredit(label: provenance)
                 }
                 Text(location.coordinate.displayString)
                     .textSelection(.enabled)
