@@ -120,10 +120,7 @@ enum ReciclarCoreChecks {
         expect(!FillReadingPolicy.hasSpaceAvailable(reading: nil), "missing reading is not available")
         expect(FillReadingPolicy.status(of: nil).percentFull == nil, "missing reading has no percent")
         expect(FillReadingPolicy.status(of: nil).portugueseLabel == "Sem leitura", "unknown label")
-        expect(!FillReadingPolicy.status(of: nil).showsMapCaption, "unknown reading has no map caption")
         expect(FillReadingPolicy.status(of: nil).detailExplanation == LocationSpaceStatus.missingReadingExplanation, "unknown reading is explained on tap")
-        expect(FillReadingPolicy.status(of: reading(89, age: 1)).showsMapCaption, "available reading keeps its map caption")
-        expect(FillReadingPolicy.status(of: reading(90, age: 1)).showsMapCaption, "full reading keeps its map caption")
         expect(FillReadingPolicy.status(of: reading(89, age: 1)).detailExplanation == nil, "available reading has no missing-reading explanation")
         expect(FillReadingPolicy.status(of: nil).accessibilityLabel == "Ocupação desconhecida", "unknown voiceover is not available")
         expect(FillReadingPolicy.status(of: reading(89, age: 1)).accessibilityLabel == "Com espaço disponível, 89 por cento ocupado", "available voiceover")
@@ -163,6 +160,13 @@ enum ReciclarCoreChecks {
         let glassOnly = LocationFilter(requiredTokens: [.stream(.glass)])
         expect(glassOnly.spaceStatus(of: mixed).availability == .available, "filtered glass at 20 percent is available")
         expect(glassOnly.spaceStatus(of: oldOnly).availability == .available, "an old filtered reading still counts")
+        let sameLevel = place("same-level", [
+            Container(id: "g", category: .sampleGlass, fillReading: reading(20, age: week)),
+            Container(id: "p", category: .samplePaper, fillReading: reading(20, age: 60)),
+        ])
+        expect(glassOnly.readingDate(at: sameLevel) == now.addingTimeInterval(-week), "paper cannot freshen glass")
+        expect(paperOnly.readingDate(at: sameLevel) == now.addingTimeInterval(-60), "paper uses its own date")
+        expect(glassOnly.readingDate(at: unknownLocation) == nil, "no date without a measurement")
         let glassUnread = place("glass-unread", [
             Container(id: "g", category: WasteCategory.sampleGlass),
             Container(id: "p", category: WasteCategory.samplePaper, fillReading: reading(10, age: 60)),

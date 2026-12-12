@@ -135,7 +135,7 @@ public enum MapPresentationPolicy {
         latitudeSpan: Double,
         filter: LocationFilter
     ) -> [MapPresentationItem] {
-        let matching = locations.filter { bounds.contains($0.coordinate) && filter.matches($0) }
+        let matching = listLocations(from: locations, in: bounds, filter: filter, limit: .max)
         if matching.isEmpty { return [] }
 
         if latitudeSpan >= clusterWhenLatitudeSpanExceeds || matching.count > maximumPins {
@@ -157,7 +157,7 @@ public enum MapPresentationPolicy {
             result.append(location)
             if result.count == limit { break }
         }
-        return result.sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+        return result
     }
 
     private static func clusters(from locations: [Ecoponto], latitudeSpan: Double) -> [MapPresentationItem] {

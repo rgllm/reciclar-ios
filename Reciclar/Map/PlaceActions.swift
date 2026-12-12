@@ -23,9 +23,11 @@ struct PlaceActions: View {
             .accessibilityLabel("Partilhar localização")
         }
         .controlSize(.large)
+        .padding(.horizontal, 20).padding(.vertical, 10)
+        .background(.bar)
     }
 
-    private var mapsURL: URL {
+    var mapsURL: URL {
         var components = URLComponents(string: "https://maps.apple.com/")!
         components.queryItems = [
             URLQueryItem(name: "ll", value: "\(coordinate.latitude),\(coordinate.longitude)"),
@@ -34,7 +36,7 @@ struct PlaceActions: View {
         return components.url!
     }
 
-    private func openDirections() {
+    func openDirections() {
         let item = MKMapItem(location: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude), address: nil)
         item.name = name
         item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault])

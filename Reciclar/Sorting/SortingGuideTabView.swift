@@ -3,23 +3,86 @@ import SwiftUI
 
 struct SortingGuideTabView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var browseAll = false
     @State private var query = ""
     @State private var selectedFilter: SortingGuideFilter = .all
 
     var body: some View {
         NavigationStack {
             List {
-                if query.isEmpty && selectedFilter == .all && !model.guideSearches.isEmpty {
-                    Section("Pesquisas recentes") {
-                        ForEach(model.guideSearches, id: \.self) { term in
-                            Button(term) { query = term }
+                if query.isEmpty && selectedFilter == .all && !browseAll {
+                    Section {
+                        LazyVGrid(
+                            columns: Array(
+                                repeating: GridItem(.flexible(), spacing: 12),
+                                count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 12
+                        ) {
+                            ForEach([SortingGuideFilter.glass, .paper, .packaging, .outOfScope]) { filter in
+                                Button {
+                                    selectedFilter = filter
+                                } label: {
+                                    HStack {
+                                        Text(filter.title).font(.subheadline.bold()).multilineTextAlignment(.leading)
+                                        Spacer(minLength: 4)
+                                        Image(systemName: filter.systemImage)
+                                            .font(.title2.bold()).foregroundStyle(filter.color)
+                                            .rotationEffect(.degrees(-12))
+                                            .frame(width: 38, height: 38)
+                                            .background(filter.color.opacity(0.13), in: Circle())
+                                    }
+                                    .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 72)
+                                    .background(filter.color.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+                                    .background(
+                                        Color(uiColor: .secondarySystemGroupedBackground),
+                                        in: RoundedRectangle(cornerRadius: 18))
+                                }.buttonStyle(.plain)
+                            }
                         }
-                        Button("Limpar pesquisas", role: .destructive) { model.guideSearches = [] }
                     }
-                }
-                if selectedFilter == .saved && model.savedEntries.isEmpty {
-                    ContentUnavailableView("Sem itens guardados", systemImage: "bookmark",
-                                           description: Text("Usa o marcador na ficha de um item para o guardar."))
+                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                    Button {
+                        browseAll = true
+                    } label: {
+                        Label("Ver todos os resíduos", systemImage: "list.bullet")
+                    }
+                    if !model.savedEntries.isEmpty {
+                        Section("Guardados") {
+                            ForEach(model.savedEntries.prefix(3), id: \.self) { id in
+                                guideLink(id)
+                            }
+                        }
+                    }
+                    if !model.guideSearches.isEmpty {
+                        Section {
+                            ForEach(model.guideSearches, id: \.self) { term in
+                                Button {
+                                    query = term
+                                } label: {
+                                    Label(term, systemImage: "clock.arrow.circlepath")
+                                }
+                            }
+                        } header: {
+                            HStack {
+                                Text("Pesquisas recentes")
+                                Spacer()
+                                Button("Limpar") { model.guideSearches = [] }.font(.subheadline)
+                            }
+                        }
+                    }
+                    Section("Dúvidas comuns") {
+                        ForEach(
+                            ["pizza-box", "volta", "coffee-capsule", "glass-bottle", "led-lamp"].filter {
+                                !model.savedEntries.contains($0)
+                            }, id: \.self
+                        ) { id in
+                            guideLink(id)
+                        }
+                    }
+                } else if selectedFilter == .saved && model.savedEntries.isEmpty {
+                    ContentUnavailableView(
+                        "Sem itens guardados", systemImage: "bookmark",
+                        description: Text("Usa o marcador na ficha de um item para o guardar."))
                 } else if filteredEntries.isEmpty {
                     ContentUnavailableView.search(text: query.isEmpty ? selectedFilter.title : query)
                 } else {
@@ -41,7 +104,28 @@ struct SortingGuideTabView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("Reciclagem")
+            .contentMargins(.top, 14, for: .scrollContent)
+            .navigationTitle("Separação")
+            .toolbar {
+                if selectedFilter != .all || browseAll {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Início", systemImage: "chevron.left") {
+                            browseAll = false
+                            selectedFilter = .all
+                            query = ""
+                        }
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button(
+                        selectedFilter == .saved ? "Mostrar todos" : "Guardados",
+                        systemImage: selectedFilter == .saved ? "bookmark.fill" : "bookmark"
+                    ) {
+                        selectedFilter = selectedFilter == .saved ? .all : .saved
+                        query = ""
+                    }
+                }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: String.self) { entryID in
                 if let entry = model.sortingCatalog.entries.first(where: { $0.id == entryID }) {
@@ -52,8 +136,14 @@ struct SortingGuideTabView: View {
             .onSubmit(of: .search) { model.rememberSearch(query) }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Onde deito isto?")
             .safeAreaInset(edge: .top, spacing: 0) {
-                filterBar
+                if selectedFilter != .all || !query.isEmpty || browseAll { filterBar }
             }
+        }
+    }
+
+    @ViewBuilder private func guideLink(_ id: String) -> some View {
+        if let entry = model.sortingCatalog.entries.first(where: { $0.id == id }) {
+            NavigationLink(value: entry.id) { SortingGuideRow(entry: entry) }
         }
     }
 
@@ -64,9 +154,11 @@ struct SortingGuideTabView: View {
                     MapFilterChip(
                         title: filter.title,
                         systemImage: filter.systemImage,
+                        color: filter.color,
                         isSelected: selectedFilter == filter
                     ) {
                         selectedFilter = filter
+                        browseAll = filter == .all && query.isEmpty
                     }
                 }
             }
@@ -173,14 +265,24 @@ private enum SortingGuideFilter: String, CaseIterable, Identifiable {
         }
     }
 
-    var systemImage: String? {
+    var color: Color {
+        switch self {
+        case .glass: MapPalette.glass
+        case .paper: MapPalette.paper
+        case .packaging: MapPalette.packaging
+        case .outOfScope: .indigo
+        default: MapPalette.brand
+        }
+    }
+
+    var systemImage: String {
         switch self {
         case .saved: "bookmark"
         case .all: "line.3.horizontal.decrease.circle"
         case .glass: "wineglass"
-        case .paper: "newspaper"
-        case .packaging: "shippingbox"
-        case .outOfScope: "info.circle"
+        case .paper: "newspaper.fill"
+        case .packaging: "shippingbox.fill"
+        case .outOfScope: "lightbulb.fill"
         }
     }
 
@@ -247,17 +349,18 @@ private struct SortingGuideRow: View {
     let entry: SortingEntry
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(entry.canonicalName.capitalizedSentence)
-                .font(.body.weight(.medium))
-            Text(entry.isOutOfScope ? "Outros resíduos" : entry.destination)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
+        HStack(spacing: 12) {
+            MaterialIcon(symbol: entry.guideSymbol, color: entry.guideColor)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(entry.canonicalName.capitalizedSentence).font(.body.weight(.medium))
+                Text(entry.isOutOfScope ? "Outros resíduos" : entry.destination)
+                    .font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+            }
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(entry.canonicalName.capitalizedSentence). \(entry.isOutOfScope ? "Outros resíduos" : entry.destination)")
+        .accessibilityLabel(
+            "\(entry.canonicalName.capitalizedSentence). \(entry.isOutOfScope ? "Outros resíduos" : entry.destination)")
     }
 }
 
@@ -269,14 +372,11 @@ struct SortingGuideDetailView: View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 12) {
-                    Label {
+                    HStack(spacing: 12) {
+                        MaterialIcon(symbol: entry.guideSymbol, color: entry.guideColor)
                         Text(entry.isOutOfScope ? "Fora das recolhas deste guia" : entry.destination)
                             .font(.title3.weight(.semibold))
-                    } icon: {
-                        Image(systemName: destinationSymbol)
-                            .foregroundStyle(destinationColor)
                     }
-                    .labelStyle(.titleAndIcon)
 
                     if !entry.preparation.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
@@ -284,8 +384,11 @@ struct SortingGuideDetailView: View {
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.secondary)
                             ForEach(entry.preparation, id: \.self) { step in
-                                Text(step)
-                                    .font(.body)
+                                Label {
+                                    Text(step)
+                                } icon: {
+                                    Image(systemName: "checkmark.circle.fill").foregroundStyle(MapPalette.brand)
+                                }
                             }
                         }
                     }
@@ -321,10 +424,11 @@ struct SortingGuideDetailView: View {
                             model.openMap(categories: entry.categoryIDs)
                         }
                     } label: {
-                        Label("Ver no mapa", systemImage: "map")
+                        Label(entry.mapAction, systemImage: "map")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                 }
@@ -343,8 +447,8 @@ struct SortingGuideDetailView: View {
                     ForEach(entry.sources) { source in
                         Link(destination: source.url) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(source.title)
-                                Text(source.url.absoluteString)
+                                Label(source.title, systemImage: "arrow.up.right").foregroundStyle(MapPalette.brand)
+                                Text(source.url.host() ?? source.title)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(3)
@@ -358,6 +462,7 @@ struct SortingGuideDetailView: View {
                                     .foregroundStyle(.secondary)
                             }
                         }
+                        .buttonStyle(.plain)
                         .accessibilityHint("Abre a fonte")
                     }
                 }
@@ -367,31 +472,47 @@ struct SortingGuideDetailView: View {
         .toolbar {
             let saved = model.savedEntries.contains(entry.id)
             Button(saved ? "Remover dos guardados" : "Guardar", systemImage: saved ? "bookmark.fill" : "bookmark") {
-                if saved { model.savedEntries.removeAll { $0 == entry.id } }
-                else { model.savedEntries.append(entry.id) }
+                if saved { model.savedEntries.removeAll { $0 == entry.id } } else { model.savedEntries.append(entry.id) }
             }
         }
         .navigationTitle(entry.canonicalName.capitalizedSentence)
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private var destinationSymbol: String {
-        if entry.isOutOfScope { return "info.circle" }
-        guard let categoryID = entry.categoryIDs.first else {
-            return WasteCategoryPresentation.symbol(forName: entry.destination)
-        }
-        return WasteCategoryPresentation.symbol(for: WasteCategory(id: categoryID, name: entry.destination))
+}
+
+extension SortingEntry {
+    fileprivate var mapAction: String {
+        if id == "volta" { return "Encontrar ponto VOLTA" }
+        if categoryIDs.contains(WasteCategory.sampleGlass.id) { return "Encontrar vidrão" }
+        if categoryIDs.contains(WasteCategory.samplePaper.id) { return "Encontrar ecoponto azul" }
+        if categoryIDs.contains(WasteCategory.samplePackaging.id) { return "Encontrar ecoponto amarelo" }
+        return "Ver no mapa"
     }
 
-    private var destinationColor: Color {
-        if entry.isOutOfScope { return .secondary }
-        guard let categoryID = entry.categoryIDs.first else { return .secondary }
-        return WasteCategoryPresentation.color(for: WasteCategory(id: categoryID, name: entry.destination))
+    fileprivate var guideSymbol: String {
+        switch id {
+        case "volta": return "eurosign.arrow.circlepath"
+        case "coffee-capsule": return "cup.and.saucer.fill"
+        case "pizza-box": return "takeoutbag.and.cup.and.straw.fill"
+        case "led-lamp": return "lightbulb.fill"
+        default:
+            if let categoryID = categoryIDs.first {
+                return WasteCategoryPresentation.symbol(for: WasteCategory(id: categoryID, name: destination))
+            }
+            return WasteCategoryPresentation.symbol(forName: destination)
+        }
+    }
+
+    fileprivate var guideColor: Color {
+        if id == "volta" { return MapPalette.returnPoint }
+        guard let categoryID = categoryIDs.first else { return .indigo }
+        return WasteCategoryPresentation.color(for: WasteCategory(id: categoryID, name: destination))
     }
 }
 
-private extension String {
-    var capitalizedSentence: String {
+extension String {
+    fileprivate var capitalizedSentence: String {
         guard let first else { return self }
         return first.uppercased() + dropFirst()
     }
