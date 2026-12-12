@@ -14,6 +14,7 @@ struct LocationDetailSheet: View {
                     alternatives
                     community
                     source
+                    CorrectionButton(place: .recycling(location))
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 12)

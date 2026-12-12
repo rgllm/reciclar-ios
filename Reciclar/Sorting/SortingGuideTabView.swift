@@ -9,7 +9,18 @@ struct SortingGuideTabView: View {
     var body: some View {
         NavigationStack {
             List {
-                if filteredEntries.isEmpty {
+                if query.isEmpty && selectedFilter == .all && !model.guideSearches.isEmpty {
+                    Section("Pesquisas recentes") {
+                        ForEach(model.guideSearches, id: \.self) { term in
+                            Button(term) { query = term }
+                        }
+                        Button("Limpar pesquisas", role: .destructive) { model.guideSearches = [] }
+                    }
+                }
+                if selectedFilter == .saved && model.savedEntries.isEmpty {
+                    ContentUnavailableView("Sem itens guardados", systemImage: "bookmark",
+                                           description: Text("Usa o marcador na ficha de um item para o guardar."))
+                } else if filteredEntries.isEmpty {
                     ContentUnavailableView.search(text: query.isEmpty ? selectedFilter.title : query)
                 } else {
                     ForEach(groupedEntries, id: \.destination) { group in
@@ -35,8 +46,10 @@ struct SortingGuideTabView: View {
             .navigationDestination(for: String.self) { entryID in
                 if let entry = model.sortingCatalog.entries.first(where: { $0.id == entryID }) {
                     SortingGuideDetailView(entry: entry)
+                        .onAppear { model.rememberSearch(query) }
                 }
             }
+            .onSubmit(of: .search) { model.rememberSearch(query) }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Onde deito isto?")
             .safeAreaInset(edge: .top, spacing: 0) {
                 filterBar
@@ -67,7 +80,7 @@ struct SortingGuideTabView: View {
 
     private var filteredEntries: [SortingEntry] {
         model.sortingCatalog.entries.filter { entry in
-            selectedFilter.matches(entry) && matchesQuery(entry)
+            selectedFilter.matches(entry, saved: model.savedEntries) && matchesQuery(entry)
         }
     }
 
@@ -141,6 +154,7 @@ private struct SortingGuideGroup {
 
 private enum SortingGuideFilter: String, CaseIterable, Identifiable {
     case all
+    case saved
     case glass
     case paper
     case packaging
@@ -150,6 +164,7 @@ private enum SortingGuideFilter: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        case .saved: "Guardados"
         case .all: "Todos"
         case .glass: "Vidro"
         case .paper: "Papel"
@@ -160,6 +175,7 @@ private enum SortingGuideFilter: String, CaseIterable, Identifiable {
 
     var systemImage: String? {
         switch self {
+        case .saved: "bookmark"
         case .all: "line.3.horizontal.decrease.circle"
         case .glass: "wineglass"
         case .paper: "newspaper"
@@ -174,8 +190,9 @@ private enum SortingGuideFilter: String, CaseIterable, Identifiable {
         WasteCategory.samplePackaging.id,
     ]
 
-    func matches(_ entry: SortingEntry) -> Bool {
+    func matches(_ entry: SortingEntry, saved: [String]) -> Bool {
         switch self {
+        case .saved: saved.contains(entry.id)
         case .all:
             true
         case .glass:
@@ -347,6 +364,13 @@ struct SortingGuideDetailView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .toolbar {
+            let saved = model.savedEntries.contains(entry.id)
+            Button(saved ? "Remover dos guardados" : "Guardar", systemImage: saved ? "bookmark.fill" : "bookmark") {
+                if saved { model.savedEntries.removeAll { $0 == entry.id } }
+                else { model.savedEntries.append(entry.id) }
+            }
+        }
         .navigationTitle(entry.canonicalName.capitalizedSentence)
         .navigationBarTitleDisplayMode(.inline)
     }

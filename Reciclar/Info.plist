@@ -4,6 +4,10 @@
 <dict>
 	<key>CFBundleURLTypes</key>
 	<array><dict><key>CFBundleURLSchemes</key><array><string>reciclar</string></array></dict></array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array><string>com.rgllm.reciclar.availability</string></array>
+	<key>UIBackgroundModes</key>
+	<array><string>fetch</string></array>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIImageName</key>

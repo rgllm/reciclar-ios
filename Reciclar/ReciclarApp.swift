@@ -56,8 +56,12 @@ struct ReciclarApp: App {
                         }
                     } else {
                         model.flushViewport()
+                        if phase == .background { model.alerts.schedule() }
                     }
                 }
+        }
+        .backgroundTask(.appRefresh(RecyclingAlerts.taskID)) {
+            await model.alerts.refresh()
         }
     }
 }

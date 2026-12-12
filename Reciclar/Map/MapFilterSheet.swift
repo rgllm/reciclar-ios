@@ -20,6 +20,11 @@ struct MapFilterSheet: View {
                     }
                     if model.showsReturnPoints {
                         Toggle("Só pontos de devolução", isOn: $model.returnsOnly)
+                        Toggle("Aberto agora", isOn: $model.openNow)
+                        if model.openNow {
+                            Text("Só inclui horários semanais reconhecidos. Os feriados podem ter horários diferentes.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
                         Picker("Tipo", selection: $model.returnKind) {
                             Text("Todos").tag(ReturnPoint.Kind?.none)
                             ForEach(ReturnPoint.Kind.allCases, id: \.self) { kind in
@@ -95,7 +100,9 @@ struct MapFilterSheet: View {
                     }
                 }
 
-                if model.filter.isActive || model.returnsOnly || model.returnKind != nil {
+                Section { CorrectionButton(place: nil) }
+
+                if model.filter.isActive || model.returnsOnly || model.returnKind != nil || model.openNow {
                     Section {
                         Button("Limpar filtros", systemImage: "xmark.circle") {
                             model.resetFilters()
