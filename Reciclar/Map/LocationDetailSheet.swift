@@ -11,6 +11,7 @@ struct LocationDetailSheet: View {
                 VStack(alignment: .leading, spacing: 24) {
                     header
                     materials
+                    alternatives
                     community
                     source
                 }
@@ -23,6 +24,7 @@ struct LocationDetailSheet: View {
                 model.issueFeedback = nil
                 model.refreshReportPositionIfAuthorized()
             }
+            .onChange(of: location.id, initial: true) { model.remember(.recycling(location)) }
             .navigationTitle("Ecoponto")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -87,6 +89,24 @@ struct LocationDetailSheet: View {
                 }
             }
             .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
+        }
+    }
+
+    private var alternatives: some View {
+        ForEach(location.acceptedCategories) { category in
+            let filter = LocationFilter(requiredCategories: [category.id])
+            if filter.spaceStatus(of: location).availability == .noSpace,
+               let other = model.alternative(to: location, category: category.id) {
+                Button {
+                    model.selectedLocationID = other.id
+                    model.chooseArea(other.coordinate)
+                } label: {
+                    VStack(alignment: .leading) {
+                        Label("Com espaço para " + category.name.lowercased(), systemImage: "arrow.triangle.swap")
+                        Text(other.displayName).font(.subheadline)
+                    }
+                }
+            }
         }
     }
 

@@ -14,7 +14,7 @@ Repositório: [rgllm/reciclar-ios](https://github.com/rgllm/reciclar-ios)
 
 ## Desenvolvimento
 
-Xcode 27 (SDK iOS 27), iOS 26 ou mais recente, só iPhone. Identificador `com.rgllm.reciclar`.
+Xcode 27 (SDK iOS 27), iOS 26 ou mais recente, iPhone com widget e app complementar para watchOS 26 ou mais recente. Identificador `com.rgllm.reciclar`.
 
 ```sh
 xcodegen generate
@@ -29,6 +29,12 @@ swift run --package-path Packages/ReciclarCore ReciclarCoreChecks
 ```
 
 O contrato HTTP que a app usa está em [BACKEND.md](BACKEND.md).
+
+## Favoritos, Apple Watch e Atalhos
+
+A app e o widget usam o grupo `group.com.rgllm.reciclar`. Para distribuição, associar o grupo aos dois identificadores e assinar também `com.rgllm.reciclar.watchkitapp`.
+O widget lê os dois primeiros favoritos guardados. O relógio recebe até 40 favoritos e os 10 pontos mais próximos na zona consultada no iPhone. A sincronização usa WatchConnectivity e não envia a posição do utilizador. Os dados dependem da última atualização no iPhone.
+O atalho “Procurar pontos de reciclagem” abre os favoritos, a camada de devoluções ou um filtro de material.
 
 ## Medir o arranque num iPhone
 

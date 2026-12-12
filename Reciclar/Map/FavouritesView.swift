@@ -81,26 +81,15 @@ struct LocationListView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
-    private var origin: Coordinate? {
-        model.locationService.showsUserLocation ? model.locationService.displayFix?.coordinate : nil
-    }
-
-    private var places: [(place: NearbyPlace, distance: Double)] {
-        let centre = origin ?? Coordinate(latitude: model.mapRegion.center.latitude, longitude: model.mapRegion.center.longitude)
-        let items = model.visibleListLocations.map(NearbyPlace.recycling) + model.visibleReturns.map(NearbyPlace.deposit)
-        return items.map { (place: $0, distance: Geodesy.distanceInMeters(from: centre, to: $0.coordinate)) }
-            .sorted { ($0.distance, $0.place.id) < ($1.distance, $1.place.id) }
-    }
-
     var body: some View {
         NavigationStack {
-            let results = places
+            let results = model.nearby
             Group {
                 if results.isEmpty {
                     emptyState
                 } else {
                     List {
-                        Section(origin == nil ? "Distância ao centro do mapa" : "Distância à tua posição") {
+                        Section(model.distanceOrigin == nil ? "Distância ao centro do mapa" : "Distância à tua posição") {
                             ForEach(results, id: \.place.id) { item in
                                 NearbyRow(place: item.place, distance: item.distance)
                             }
