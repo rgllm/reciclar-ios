@@ -3,21 +3,27 @@ import WatchConnectivity
 import WidgetKit
 
 extension NearbyPlace {
-    var summary: PlaceSummary {
+    @MainActor var summary: PlaceSummary {
+        var space: LocationSpaceStatus?
+        var symbols: [String]?
         let status: String
         let date: Date?
         switch self {
         case .recycling(let location):
-            let space = LocationFilter().spaceStatus(of: location)
-            status = space.portugueseLabel
-            date = location.containers.compactMap { $0.fillReading }
-                .filter { $0.percentFull == space.percentFull }.map { $0.recordedAt }.max()
+            let filter = LocationFilter()
+            let state = filter.spaceStatus(of: location)
+            space = state
+            status = state.portugueseLabel
+            date = filter.readingDate(at: location)
+            symbols = location.acceptedCategories.prefix(3).map { WasteCategoryPresentation.symbol(for: $0) }
         case .deposit(let point):
             status = point.kind.portugueseLabel
             date = nil
         }
         return PlaceSummary(id: id, name: name, latitude: coordinate.latitude,
-                            longitude: coordinate.longitude, status: status, reading: date)
+                            longitude: coordinate.longitude, status: status, reading: date,
+                            percentFull: space?.percentFull, symbols: symbols,
+                            hasSpace: space?.percentFull.map { $0 < FillReadingPolicy.spaceAvailableBelowPercent })
     }
 }
 
@@ -67,10 +73,14 @@ extension AppModel {
             .sorted { ($0.distance, $0.place.id) < ($1.distance, $1.place.id) }
     }
 
+    var savedPlaces: [NearbyPlace] {
+        favouriteIDs.compactMap { snapshot.location(id: $0) }.map(NearbyPlace.recycling)
+            + savedReturns.map(NearbyPlace.deposit)
+    }
+
     func publishPlaces() {
         guard !snapshot.isFixtureData else { return }
-        let favourites = favouriteIDs.compactMap { snapshot.location(id: $0) }.map(NearbyPlace.recycling)
-            + savedReturns.map(NearbyPlace.deposit)
+        let favourites = savedPlaces
         publisher.publish(PlaceSnapshot(favourites: favourites.prefix(40).map(\.summary),
                                         nearby: nearby.prefix(10).map { $0.place.summary }))
     }

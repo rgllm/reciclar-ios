@@ -5,7 +5,7 @@ import UIKit
 final class ReturnPointAnnotation: NSObject, MKAnnotation {
     let point: ReturnPoint
     let coordinate: CLLocationCoordinate2D
-    var title: String? { point.name }
+    var title: String? { point.pointTitle }
     var subtitle: String? { point.kind.portugueseLabel }
 
     init(point: ReturnPoint) {
@@ -42,17 +42,7 @@ final class ReturnPointMarkerView: MKAnnotationView {
         didSet {
             clusteringIdentifier = Self.clusteringID
             guard let point = (annotation as? ReturnPointAnnotation)?.point else { return }
-            accessibilityLabel = "\(point.name), \(point.kind.portugueseLabel)"
-        }
-    }
-
-    override func setSelected(_ selected: Bool, animated: Bool) {
-        super.setSelected(selected, animated: animated)
-        let transform = selected ? CGAffineTransform(scaleX: 1.12, y: 1.12) : .identity
-        if animated, !UIAccessibility.isReduceMotionEnabled {
-            UIView.animate(withDuration: 0.18) { self.badge.transform = transform }
-        } else {
-            badge.transform = transform
+            accessibilityLabel = "\(point.pointTitle), \(point.kind.portugueseLabel)"
         }
     }
 }

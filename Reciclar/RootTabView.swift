@@ -9,13 +9,16 @@ struct RootTabView: View {
             Tab("Mapa", systemImage: "map", value: AppTab.map) {
                 MapTabView()
             }
-            Tab("Reciclagem", systemImage: "arrow.3.trianglepath", value: AppTab.sorting) {
+            Tab("Separação", systemImage: "arrow.3.trianglepath", value: AppTab.sorting) {
                 SortingGuideTabView()
             }
-            Tab("Estatísticas", systemImage: "chart.bar.xaxis", value: AppTab.stats) {
-                StatsTabView()
+            Tab("Favoritos", systemImage: "star", value: AppTab.favourites) {
+                FavouritesView()
             }
         }
+        .tint(MapPalette.brand)
+        .sensoryFeedback(.selection, trigger: model.favouriteIDs)
+        .sensoryFeedback(.selection, trigger: model.savedReturns.map(\.id))
         .tabBarMinimizeBehavior(.never)
     }
 }

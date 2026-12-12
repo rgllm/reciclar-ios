@@ -7,6 +7,15 @@ struct PlaceSummary: Codable, Identifiable, Equatable {
     let longitude: Double
     let status: String
     let reading: Date?
+    var percentFull: Int?
+    var symbols: [String]?
+    var hasSpace: Bool?
+
+    var statusSymbol: String {
+        if id.hasPrefix("return:") { return "eurosign.arrow.circlepath" }
+        guard let hasSpace else { return "questionmark.circle" }
+        return hasSpace ? "checkmark.circle.fill" : "xmark.circle.fill"
+    }
 }
 
 struct PlaceSnapshot: Codable, Equatable {

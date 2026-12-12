@@ -31,6 +31,7 @@ func runReturnPointChecks() async -> [String] {
         var shop = page.points[0]
         shop.openingHours = "Seg-Sex: 07:00 - 17:30 | Sáb: 07:00 - 13:00"
         let saturday = try Date("2026-12-12T07:00:00Z", strategy: .iso8601)
+        check(shop.schedule(at: saturday) == .open(until: "13:00"), "opening label shows closing time for the matching day")
         check(shop.isOpen(at: saturday) == true, "opens at start of Saturday shift")
         check(shop.isOpen(at: saturday.addingTimeInterval(6 * 3600)) == false, "closing time excluded")
         check(shop.isOpen(at: saturday.addingTimeInterval(86400)) == false, "Sunday omitted")

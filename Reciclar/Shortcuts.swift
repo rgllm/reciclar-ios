@@ -44,11 +44,9 @@ final class ShortcutRouter {
     func open(_ destination: RecyclingDestination) {
         guard let model else { pending = destination; return }
         pending = nil
-        model.selectedTab = .map
+        model.selectedTab = destination == .favourites ? .favourites : .map
         model.selectedLocationID = nil
         model.selectedReturnPoint = nil
-        model.isShowingList = false
-        model.isShowingFavourites = destination == .favourites
         switch destination {
         case .favourites: break
         case .returns: model.openReturns()
