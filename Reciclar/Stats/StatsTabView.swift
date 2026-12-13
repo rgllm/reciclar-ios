@@ -1,8 +1,10 @@
+import Charts
 import ReciclarCore
 import SwiftUI
 
 struct StatsTabView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
@@ -33,7 +35,12 @@ struct StatsTabView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("Estatísticas")
+            .navigationTitle("Informação")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Fechar", systemImage: "xmark") { dismiss() }
+                }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .refreshable { await model.refreshStatistics(force: true) }
             .overlay {
@@ -53,25 +60,81 @@ struct StatsTabView: View {
 
     @ViewBuilder
     private func statsList(_ statistics: CatalogStatistics) -> some View {
-        Section("Ecopontos") {
-            StatsRow(label: "Total", value: StatsFormat.integer(statistics.locations.total))
-            StatsRow(label: "Distritos cobertos", value: StatsFormat.integer(statistics.locations.districts))
-            StatsRow(label: "Concelhos cobertos", value: StatsFormat.integer(statistics.locations.municipalities))
-            if statistics.locations.operators > 0 {
-                StatsRow(label: "Operadores", value: StatsFormat.integer(statistics.locations.operators))
+        Section {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Ecopontos", systemImage: "map.fill")
+                    .font(.subheadline.bold()).foregroundStyle(MapPalette.brand)
+                Text(StatsFormat.integer(statistics.locations.total))
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold)).monospacedDigit()
+                Text(
+                    "\(statistics.locations.districts) distritos · \(statistics.locations.municipalities) concelhos · \(statistics.locations.operators) operadores"
+                )
+                .font(.subheadline).foregroundStyle(.secondary)
+                if let date = statistics.asOf {
+                    Text("Atualizado " + PortugueseRelativeTime.phrase(from: date, now: model.now))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
+            .padding(.vertical, 8)
+        } header: {
+            Text("Rede de recolha")
         }
 
         if let containers = statistics.containers {
-            Section("Contentores para reciclagem") {
+            Section("Contentores") {
                 StatsRow(label: "Total", value: StatsFormat.integer(containers.total))
                 if statistics.locations.total > 0 {
-                    StatsRow(label: "Média por ecoponto", value: StatsFormat.decimal(Double(containers.total) / Double(statistics.locations.total)))
+                    StatsRow(
+                        label: "Média por ecoponto",
+                        value: StatsFormat.decimal(Double(containers.total) / Double(statistics.locations.total)))
                 }
-                ForEach(containers.byStream) { stream in
-                    StatsRow(label: stream.name, value: StatsFormat.integer(stream.count))
+                Chart(containers.byStream) { stream in
+                    let material = RecyclingStream(rawValue: stream.id)
+                    BarMark(
+                        x: .value("Contentores", stream.count),
+                        y: .value("Material", material?.shortName ?? stream.name), height: .fixed(12)
+                    )
+                    .cornerRadius(6)
+                    .foregroundStyle(material.map { WasteCategoryPresentation.color(for: $0) } ?? Color.secondary)
+                    .annotation(position: .trailing) {
+                        Text(StatsFormat.integer(stream.count)).font(.caption.monospacedDigit())
+                    }
                 }
-
+                .chartXAxis(.hidden)
+                .chartXScale(range: .plotDimension(endPadding: 56))
+                .frame(height: CGFloat(containers.byStream.count) * 36)
+            }
+            if containers.total > 0, containers.withSpaceAvailable <= containers.withUsableReading,
+                containers.withUsableReading <= containers.total
+            {
+                Section {
+                    let available = containers.withSpaceAvailable
+                    let full = containers.withUsableReading - available
+                    let unknown = containers.total - containers.withUsableReading
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("\(containers.withUsableReadingPercent) % com leitura válida").font(.headline)
+                        Chart {
+                            ForEach([available, full, unknown].indices, id: \.self) { index in
+                                BarMark(
+                                    x: .value("Contentores", [available, full, unknown][index]),
+                                    y: .value("Ocupação", "Rede")
+                                )
+                                .foregroundStyle(
+                                    [MapPalette.brand, MapPalette.color(for: .noSpace), Color.secondary.opacity(0.35)][
+                                        index])
+                            }
+                        }
+                        .chartXAxis(.hidden).chartYAxis(.hidden)
+                        .frame(height: 18).clipShape(Capsule()).accessibilityHidden(true)
+                        StatsRow(label: "Com espaço", value: StatsFormat.integer(available))
+                        StatsRow(label: "Sem espaço", value: StatsFormat.integer(full))
+                        StatsRow(label: "Leitura indisponível", value: StatsFormat.integer(unknown))
+                    }.padding(.vertical, 6)
+                } header: {
+                    Text("Ocupação")
+                } footer: {
+                    if let note = statistics.fillNote { Text(note) }
+                }
             }
         }
 
@@ -83,17 +146,25 @@ struct StatsTabView: View {
         }
 
         Section {
-            Text("Estes números descrevem a rede de recolha. A fonte não fornece toneladas recicladas nem taxas de reciclagem.")
-                .font(.footnote).foregroundStyle(.secondary)
+            Text(
+                "Estes números descrevem a rede de recolha. A fonte não fornece toneladas recicladas nem taxas de reciclagem."
+            )
+            .font(.footnote).foregroundStyle(.secondary)
         }
 
         if showsDistrictBreakdown(statistics) {
             Section("Ecopontos por distrito") {
                 ForEach(statistics.districts) { district in
-                    StatsRow(
-                        label: PortuguesePlaceName.district(district.name),
-                        value: StatsFormat.integer(district.locationCount)
-                    )
+                    VStack(spacing: 8) {
+                        StatsRow(
+                            label: PortuguesePlaceName.district(district.name),
+                            value: StatsFormat.integer(district.locationCount))
+                        ProgressView(
+                            value: Double(district.locationCount),
+                            total: Double(statistics.districts.map(\.locationCount).max() ?? 1)
+                        )
+                        .accessibilityHidden(true)
+                    }.padding(.vertical, 4)
                 }
             }
         }
@@ -127,9 +198,7 @@ struct StatsTabView: View {
         } else {
             parts.append(statistics.coverageNote)
         }
-        if let asOf = statistics.asOf {
-            parts.append("Fonte sincronizada \(PortugueseRelativeTime.phrase(from: asOf, now: model.now)).")
-        }
+
         return parts.joined(separator: " ")
     }
 }

@@ -2,13 +2,18 @@ import ReciclarCore
 import SwiftUI
 
 enum MapPalette {
-    static let pin = Color(red: 0.20, green: 0.70, blue: 0.40)
-    static let cluster = Color(red: 0.18, green: 0.47, blue: 0.96)
+    static let brand = Color(uiColor: adaptive(0x168653, dark: 0x58D99B))
+    static let glass = Color(uiColor: adaptive(0x229653, dark: 0x63D791))
+    static let paper = Color(uiColor: adaptive(0x2874D0, dark: 0x73B6FF))
+    static let packaging = Color(uiColor: adaptive(0xEAA500, dark: 0xFFD05A))
 
-    static var pinUIColor: UIColor {
-        pinUIColor(for: .available)
+    private static func adaptive(_ light: Int, dark: Int) -> UIColor {
+        UIColor { traits in
+            let hex = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: CGFloat(hex >> 16) / 255, green: CGFloat(hex >> 8 & 255) / 255,
+                           blue: CGFloat(hex & 255) / 255, alpha: 1)
+        }
     }
-
     static var clusterUIColor: UIColor {
         UIColor(red: 0.18, green: 0.47, blue: 0.96, alpha: 1)
     }
@@ -19,15 +24,11 @@ enum MapPalette {
     static let returnPointInkUIColor = UIColor(red: 16 / 255, green: 18 / 255, blue: 17 / 255, alpha: 1)
     static let returnPoint = Color(uiColor: returnPointUIColor)
 
-    /// Colour is a secondary cue. Pins also change shape, symbol, and text.
     static func pinUIColor(for availability: SpaceAvailability) -> UIColor {
         switch availability {
-        case .available:
-            UIColor(red: 0.20, green: 0.70, blue: 0.40, alpha: 1)
-        case .noSpace:
-            UIColor(red: 0.62, green: 0.32, blue: 0.16, alpha: 1)
-        case .unknown:
-            UIColor(red: 0.42, green: 0.45, blue: 0.48, alpha: 1)
+        case .available: adaptive(0x168653, dark: 0x11764B)
+        case .noSpace: adaptive(0xD94A42, dark: 0xC93D37)
+        case .unknown: adaptive(0x78818C, dark: 0x59636E)
         }
     }
 
@@ -131,33 +132,10 @@ struct MapCircleButton: View {
     private var resolvedSize: CGFloat { min(max(size, 44), 56) }
 }
 
-struct MapSquareButton: View {
-    @ScaledMetric(relativeTo: .body) private var size = 44.0
-    let systemImage: String
-    let accessibilityLabel: String
-    var accessibilityHint: String?
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.primary)
-                .frame(width: resolvedSize, height: resolvedSize)
-                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .accessibilityLabel(accessibilityLabel)
-        .accessibilityHintIfPresent(accessibilityHint)
-    }
-
-    private var resolvedSize: CGFloat { min(max(size, 44), 56) }
-}
-
 struct MapFilterChip: View {
     let title: String
     var systemImage: String?
+    var color = MapPalette.brand
     var isSelected = false
     let action: () -> Void
 
@@ -167,48 +145,23 @@ struct MapFilterChip: View {
                 if let systemImage {
                     Image(systemName: systemImage)
                         .font(.subheadline.weight(.semibold))
-                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(color)
                 }
                 Text(title)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
             }
-            .foregroundStyle(isSelected ? Color.white : Color.primary)
-            .padding(.horizontal, 14)
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 12)
             .padding(.vertical, 8)
+            .background(isSelected ? color.opacity(0.18) : Color(uiColor: .tertiarySystemFill), in: Capsule())
+            .overlay { if isSelected { Capsule().strokeBorder(color, lineWidth: 1.5) } }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .glassEffect(
-            isSelected ? .regular.tint(MapPalette.pin).interactive() : .regular.interactive(),
-            in: Capsule()
-        )
+        .sensoryFeedback(.selection, trigger: isSelected)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-    }
-}
-
-struct NoReadingLegend: View {
-    var body: some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(MapPalette.color(for: .unknown))
-                .overlay {
-                    Circle()
-                        .stroke(Color.white, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
-                        .padding(1)
-                }
-                .frame(width: 16, height: 16)
-                .accessibilityHidden(true)
-            Text(LocationSpaceStatus.missingReadingExplanation)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.primary)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 7)
-        .glassEffect(.regular, in: Capsule())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Legenda: pontos cinzentos tracejados, \(LocationSpaceStatus.missingReadingExplanation).")
     }
 }
 
@@ -220,7 +173,7 @@ struct MapToast: View {
             .font(.footnote)
             .foregroundStyle(.primary)
             .multilineTextAlignment(.center)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .glassEffect(.regular, in: Capsule())
             .accessibilityAddTraits(.updatesFrequently)

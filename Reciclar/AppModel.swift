@@ -7,12 +7,38 @@ import SwiftUI
 enum AppTab: Hashable {
     case map
     case sorting
-    case stats
+    case favourites
 }
 
 @MainActor
 @Observable
 final class AppModel {
+    let alerts = RecyclingAlerts()
+    var savedEntries = UserDefaults.standard.stringArray(forKey: "guide.saved") ?? [] {
+        didSet { preferences.set(savedEntries, forKey: "guide.saved") }
+    }
+    var guideSearches = UserDefaults.standard.stringArray(forKey: "guide.searches") ?? [] {
+        didSet { preferences.set(guideSearches, forKey: "guide.searches") }
+    }
+
+    func rememberSearch(_ query: String) {
+        let term = String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
+        guard !term.isEmpty else { return }
+        guideSearches = [term] + guideSearches.filter { $0.localizedCaseInsensitiveCompare(term) != .orderedSame }.prefix(4)
+    }
+
+    @ObservationIgnored lazy var publisher = CompanionPublisher()
+    var recentPlaces = UserDefaults.standard.data(forKey: "recentPlaces").flatMap {
+        try? JSONDecoder().decode([NearbyPlace].self, from: $0)
+    } ?? [] {
+        didSet { preferences.set(try? JSONEncoder().encode(recentPlaces), forKey: "recentPlaces") }
+    }
+
+    func remember(_ place: NearbyPlace) {
+        guard !snapshot.isFixtureData else { return }
+        recentPlaces = [place] + recentPlaces.filter { $0.id != place.id }.prefix(7)
+    }
+
     var selectedTab: AppTab = .map {
         didSet {
             if selectedTab != oldValue { restartFreshnessTracking() }
@@ -37,16 +63,28 @@ final class AppModel {
     }
     var returnMessage: String?
     var returnKind: ReturnPoint.Kind?
+    var openNow = false
     var visibleReturns: [ReturnPoint] {
         filteredReturns.filter { viewportBounds.contains($0.coordinate) }
     }
+    var filtersActive: Bool { filter.isActive || returnsOnly || returnKind != nil || openNow }
+
     var filteredReturns: [ReturnPoint] {
-        returnPoints.filter { returnKind == nil || $0.kind == returnKind }
+        guard !filter.isActive else { return [] }
+        let time = openNow ? now : nil
+        return returnPoints.filter { point in
+            guard returnKind == nil || point.kind == returnKind else { return false }
+            guard let time else { return true }
+            return point.isOpen(at: time) == true
+        }
     }
     var savedReturns = UserDefaults.standard.data(forKey: "savedReturns").flatMap {
         try? JSONDecoder().decode([ReturnPoint].self, from: $0)
     } ?? [] {
-        didSet { preferences.set(try? JSONEncoder().encode(savedReturns), forKey: "savedReturns") }
+        didSet {
+            preferences.set(try? JSONEncoder().encode(savedReturns), forKey: "savedReturns")
+            publishPlaces()
+        }
     }
 
     func toggleSavedReturn(_ point: ReturnPoint) {
@@ -69,8 +107,6 @@ final class AppModel {
     var favouriteIDs: [String] = []
     var status: RepositoryStatus = .idle
     var lastRefreshError: String?
-    var isShowingFavourites = false
-    var isShowingList = false
     var mapRegion = MKCoordinateRegion.mainlandPortugal {
         didSet { if cacheReady { viewportChanged() } }
     }
@@ -135,12 +171,7 @@ final class AppModel {
     var visibleListLocations: [Ecoponto] {
         guard !returnsOnly else { return [] }
         let bounds = viewportBounds
-        return MapPresentationPolicy.listLocations(
-            from: spatialIndex.locations(in: bounds),
-            in: bounds,
-            filter: filter,
-            limit: .max
-        )
+        return MapPresentationPolicy.listLocations(from: spatialIndex.locations(in: bounds), in: bounds, filter: filter, limit: .max)
     }
 
     var selectedLocation: Ecoponto? {
@@ -154,7 +185,7 @@ final class AppModel {
         if !needsZoom && (returnsOnly || !visibleReturns.isEmpty) { return nil }
         switch MapLoadPresentationPolicy.presentation(
             needsZoom: needsZoom,
-            visibleLocationCount: visibleListLocations.count,
+            visibleLocationCount: needsZoom ? 0 : visibleListLocations.count,
             isLoading: status == .loading || status == .refreshing,
             refreshFailed: lastRefreshError != nil,
             areaLoaded: areaComplete,
@@ -330,7 +361,12 @@ final class AppModel {
     func toggleReturnPoints() {
         showsReturnPoints.toggle()
         preferences.set(showsReturnPoints, forKey: Self.returnPointsKey)
-        if !showsReturnPoints { selectedReturnPoint = nil; returnsOnly = false }
+        if !showsReturnPoints {
+            selectedReturnPoint = nil
+            returnsOnly = false
+            returnKind = nil
+            openNow = false
+        }
         refreshReturnPoints(force: false)
     }
 
@@ -362,6 +398,7 @@ final class AppModel {
                 if canFetch, returnMessage == nil, !next.contains(where: { viewportBounds.contains($0.coordinate) }) {
                     returnMessage = "Sem pontos de devolução nesta zona."
                 }
+                defer { publishPlaces() }
                 if next != returnPoints {
                     returnPoints = next
                     let updated = savedReturns.map { saved in next.first { $0.id == saved.id } ?? saved }
@@ -394,14 +431,17 @@ final class AppModel {
     func resetFilters() {
         returnsOnly = false
         returnKind = nil
+        openNow = false
         filter.reset()
         locationRevision += 1
     }
 
     func toggleFavourite(_ id: String) async {
+        if isFavourite(id) { alerts.disable(id) }
         await dependencies.favourites.toggle(id, at: now)
         favouriteIDs = await dependencies.favourites.identifiers()
         await dependencies.repository.protectFavourites(Set(favouriteIDs))
+        publishPlaces()
     }
 
     func isFavourite(_ id: String) -> Bool {
@@ -563,6 +603,16 @@ final class AppModel {
         }
     }
 
+    func alternative(to location: Ecoponto, category: WasteCategory.ID) -> Ecoponto? {
+        var criteria = filter
+        criteria.requiredCategories.insert(category)
+        criteria.requiresSpaceAvailable = true
+        return spatialIndex.locations(in: visibleBounds)
+            .filter { $0.id != location.id && criteria.matches($0) }
+            .min { Geodesy.distanceInMeters(from: location.coordinate, to: $0.coordinate)
+                < Geodesy.distanceInMeters(from: location.coordinate, to: $1.coordinate) }
+    }
+
     func mapIndex() -> SpatialIndex { returnsOnly ? SpatialIndex() : spatialIndex }
 
     private func applySnapshot(fitIfNeeded: Bool) async {
@@ -581,6 +631,8 @@ final class AppModel {
         }
         snapshot = next
         appliedRevision = revision
+        publishPlaces()
+        if !snapshot.isFixtureData { await alerts.update(next.locations) }
     }
 
     private func applyStatistics() async {
@@ -604,6 +656,7 @@ final class AppModel {
         guard !renames.isEmpty else { return }
         for (legacy, published) in renames {
             await dependencies.favourites.replace(legacy, with: published)
+            alerts.rename(legacy, to: published)
             if selectedLocationID == legacy { selectedLocationID = published }
             if reportChooserLocationID == legacy { reportChooserLocationID = published }
             if reportDraft.ecopontoID == legacy { reportDraft.ecopontoID = published }

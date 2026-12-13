@@ -29,6 +29,7 @@ struct ReturnPointDetailSheet: View {
                             }
                         }
                     }
+                    CorrectionButton(place: .deposit(point))
                     Text(point.coordinate.displayString)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -38,7 +39,11 @@ struct ReturnPointDetailSheet: View {
                 .padding(.top, 12)
                 .padding(.bottom, 28)
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                PlaceActions(name: point.pointTitle, coordinate: point.coordinate)
+            }
             .background(Color(uiColor: .systemGroupedBackground))
+            .onAppear { model.remember(.deposit(point)) }
             .navigationTitle("Ponto de devolução")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -61,7 +66,7 @@ struct ReturnPointDetailSheet: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(point.name)
+                Text(point.pointTitle)
                     .font(.title.bold())
                     .accessibilityAddTraits(.isHeader)
                 Label {
@@ -73,7 +78,7 @@ struct ReturnPointDetailSheet: View {
                 }
                 .font(.subheadline)
             }
-            PlaceActions(name: point.name, coordinate: point.coordinate)
+            OpeningLabel(point: point)
         }
     }
 
