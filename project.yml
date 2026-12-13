@@ -13,14 +13,15 @@ settings:
     SWIFT_VERSION: "6.0"
     IPHONEOS_DEPLOYMENT_TARGET: "26.0"
     TARGETED_DEVICE_FAMILY: "1"
-    CURRENT_PROJECT_VERSION: 7
-    MARKETING_VERSION: "1.3.0"
+    CURRENT_PROJECT_VERSION: 8
+    MARKETING_VERSION: "1.4.0"
     SWIFT_STRICT_CONCURRENCY: complete
 targets:
   Reciclar:
     type: application
     platform: iOS
     sources:
+      - path: Shared
       - path: Reciclar
         excludes:
           - Info.plist
@@ -28,12 +29,15 @@ targets:
         buildPhase: none
         type: file
     dependencies:
+      - target: ReciclarWidget
+      - target: ReciclarWatch
       - package: ReciclarCore
         product: ReciclarCore
     settings:
       base:
         DEVELOPMENT_TEAM: F86KMMECSR
         PRODUCT_BUNDLE_IDENTIFIER: com.rgllm.reciclar
+        CODE_SIGN_ENTITLEMENTS: Reciclar.entitlements
         PRODUCT_NAME: Reciclar
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Reciclar/Info.plist
@@ -43,6 +47,35 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "A localização mostra-te no mapa e confirma que estás junto de um ecoponto quando comunicas ou resolves um problema. A posição não sai do iPhone. A pesquisa e o guia de reciclagem funcionam sem esta autorização."
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: false
+  ReciclarWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rgllm.reciclar.widget
+        DEVELOPMENT_TEAM: F86KMMECSR
+        CODE_SIGN_ENTITLEMENTS: Reciclar.entitlements
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Widget/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Reciclar
+        SKIP_INSTALL: YES
+  ReciclarWatch:
+    type: application
+    platform: watchOS
+    deploymentTarget: "26.0"
+    sources: [Watch, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rgllm.reciclar.watchkitapp
+        DEVELOPMENT_TEAM: F86KMMECSR
+        TARGETED_DEVICE_FAMILY: "4"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.rgllm.reciclar
+        INFOPLIST_KEY_WKApplication: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Reciclar
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SKIP_INSTALL: YES
   ReciclarCaptureTests:
     type: bundle.ui-testing
     platform: iOS

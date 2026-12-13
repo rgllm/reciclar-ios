@@ -25,8 +25,14 @@ struct ReciclarApp: App {
                 .background {
                     FirstFrameObserver { firstFramePresented = true }
                 }
+                .onOpenURL { url in
+                    if url.scheme == "reciclar", url.host == "favoritos" {
+                        ShortcutRouter.shared.open(.favourites)
+                    }
+                }
                 .task(id: firstFramePresented) {
                     guard firstFramePresented else { return }
+                    ShortcutRouter.shared.model = model
                     await model.start()
                 }
                 .task(id: scenePhase) {

@@ -13,6 +13,18 @@ enum AppTab: Hashable {
 @MainActor
 @Observable
 final class AppModel {
+    @ObservationIgnored lazy var publisher = CompanionPublisher()
+    var recentPlaces = UserDefaults.standard.data(forKey: "recentPlaces").flatMap {
+        try? JSONDecoder().decode([NearbyPlace].self, from: $0)
+    } ?? [] {
+        didSet { preferences.set(try? JSONEncoder().encode(recentPlaces), forKey: "recentPlaces") }
+    }
+
+    func remember(_ place: NearbyPlace) {
+        guard !snapshot.isFixtureData else { return }
+        recentPlaces = [place] + recentPlaces.filter { $0.id != place.id }.prefix(7)
+    }
+
     var selectedTab: AppTab = .map {
         didSet {
             if selectedTab != oldValue { restartFreshnessTracking() }
@@ -46,7 +58,10 @@ final class AppModel {
     var savedReturns = UserDefaults.standard.data(forKey: "savedReturns").flatMap {
         try? JSONDecoder().decode([ReturnPoint].self, from: $0)
     } ?? [] {
-        didSet { preferences.set(try? JSONEncoder().encode(savedReturns), forKey: "savedReturns") }
+        didSet {
+            preferences.set(try? JSONEncoder().encode(savedReturns), forKey: "savedReturns")
+            publishPlaces()
+        }
     }
 
     func toggleSavedReturn(_ point: ReturnPoint) {
@@ -362,6 +377,7 @@ final class AppModel {
                 if canFetch, returnMessage == nil, !next.contains(where: { viewportBounds.contains($0.coordinate) }) {
                     returnMessage = "Sem pontos de devolução nesta zona."
                 }
+                defer { publishPlaces() }
                 if next != returnPoints {
                     returnPoints = next
                     let updated = savedReturns.map { saved in next.first { $0.id == saved.id } ?? saved }
@@ -402,6 +418,7 @@ final class AppModel {
         await dependencies.favourites.toggle(id, at: now)
         favouriteIDs = await dependencies.favourites.identifiers()
         await dependencies.repository.protectFavourites(Set(favouriteIDs))
+        publishPlaces()
     }
 
     func isFavourite(_ id: String) -> Bool {
@@ -563,6 +580,16 @@ final class AppModel {
         }
     }
 
+    func alternative(to location: Ecoponto, category: WasteCategory.ID) -> Ecoponto? {
+        var criteria = filter
+        criteria.requiredCategories.insert(category)
+        criteria.requiresSpaceAvailable = true
+        return spatialIndex.locations(in: visibleBounds)
+            .filter { $0.id != location.id && criteria.matches($0) }
+            .min { Geodesy.distanceInMeters(from: location.coordinate, to: $0.coordinate)
+                < Geodesy.distanceInMeters(from: location.coordinate, to: $1.coordinate) }
+    }
+
     func mapIndex() -> SpatialIndex { returnsOnly ? SpatialIndex() : spatialIndex }
 
     private func applySnapshot(fitIfNeeded: Bool) async {
@@ -581,6 +608,7 @@ final class AppModel {
         }
         snapshot = next
         appliedRevision = revision
+        publishPlaces()
     }
 
     private func applyStatistics() async {

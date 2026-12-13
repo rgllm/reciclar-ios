@@ -39,6 +39,7 @@ struct ReturnPointDetailSheet: View {
                 .padding(.bottom, 28)
             }
             .background(Color(uiColor: .systemGroupedBackground))
+            .onAppear { model.remember(.deposit(point)) }
             .navigationTitle("Ponto de devolução")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
