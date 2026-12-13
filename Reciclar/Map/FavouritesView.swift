@@ -61,6 +61,9 @@ struct FavouritesView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Fechar") { dismiss() }
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    NavigationLink { ReminderSettings() } label: { Label("Lembretes", systemImage: "bell") }
+                }
             }
         }
     }

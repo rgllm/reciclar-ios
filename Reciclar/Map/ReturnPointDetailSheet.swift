@@ -29,6 +29,7 @@ struct ReturnPointDetailSheet: View {
                             }
                         }
                     }
+                    CorrectionButton(place: .deposit(point))
                     Text(point.coordinate.displayString)
                         .font(.footnote)
                         .foregroundStyle(.secondary)

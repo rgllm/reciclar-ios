@@ -28,6 +28,14 @@ func runReturnPointChecks() async -> [String] {
     StubURLProtocol.lock.withLock { StubURLProtocol.handler = { _ in (200, body()) } }
     do {
         let page = try await client.fetchReturnPointTile(tile)
+        var shop = page.points[0]
+        shop.openingHours = "Seg-Sex: 07:00 - 17:30 | Sáb: 07:00 - 13:00"
+        let saturday = try Date("2026-12-12T07:00:00Z", strategy: .iso8601)
+        check(shop.isOpen(at: saturday) == true, "opens at start of Saturday shift")
+        check(shop.isOpen(at: saturday.addingTimeInterval(6 * 3600)) == false, "closing time excluded")
+        check(shop.isOpen(at: saturday.addingTimeInterval(86400)) == false, "Sunday omitted")
+        shop.openingHours = "Seg-Dom: 08:00 - 21:00 | exceto feriados"
+        check(shop.isOpen(at: saturday) == nil, "unsupported exceptions are not guessed")
         let saved = try JSONEncoder().encode(page.points)
         let restored = try JSONDecoder().decode([ReturnPoint].self, from: saved)
         check(restored == page.points, "saved returns preserve kind, address and hours")

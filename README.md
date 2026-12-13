@@ -36,6 +36,12 @@ A app e o widget usam o grupo `group.com.rgllm.reciclar`. Para distribuição, a
 O widget lê os dois primeiros favoritos guardados. O relógio recebe até 40 favoritos e os 10 pontos mais próximos na zona consultada no iPhone. A sincronização usa WatchConnectivity e não envia a posição do utilizador. Os dados dependem da última atualização no iPhone.
 O atalho “Procurar pontos de reciclagem” abre os favoritos, a camada de devoluções ou um filtro de material.
 
+## Lembretes e sugestões
+
+Em Favoritos, o sino permite agendar um lembrete semanal ou ativar avisos por ecoponto. O iOS decide quando executar a atualização em segundo plano. Só uma nova leitura do mesmo contentor que passe de pelo menos 90 % para menos de 90 % origina um aviso. As sugestões de correção abrem um email editável. As pesquisas recentes e os itens guardados do guia ficam no aparelho.
+
+O filtro “Aberto agora” usa os horários semanais publicados e exclui horários ausentes ou não reconhecidos. Não prevê alterações em feriados.
+
 ## Medir o arranque num iPhone
 
 A categoria `Launch` do subsistema `com.rgllm.reciclar` regista uma vez por processo

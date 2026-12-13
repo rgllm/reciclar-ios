@@ -65,6 +65,10 @@ public struct LocationSpaceStatus: Equatable, Sendable {
 public enum FillReadingPolicy {
     public static let spaceAvailableBelowPercent = 90
 
+    public static func regainedSpace(from old: FillReading, to new: FillReading) -> Bool {
+        new.recordedAt > old.recordedAt && !hasSpaceAvailable(reading: old) && hasSpaceAvailable(reading: new)
+    }
+
     public static func hasSpaceAvailable(reading: FillReading?) -> Bool {
         status(of: reading).availability == .available
     }

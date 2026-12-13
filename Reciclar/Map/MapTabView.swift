@@ -76,6 +76,8 @@ struct MapTabView: View {
                 }
                 if model.returnsOnly, let message = model.returnMessage {
                     MapToast(text: message)
+                } else if model.returnsOnly, !model.needsZoom, !model.returnPoints.isEmpty, model.visibleReturns.isEmpty {
+                    MapToast(text: "Nenhum ponto corresponde aos filtros.")
                 } else if let reason = model.mapEmptyReason {
                     MapStatusBanner(reason: reason)
                 } else if !model.returnsOnly, let error = model.lastRefreshError, !model.snapshot.locations.isEmpty {

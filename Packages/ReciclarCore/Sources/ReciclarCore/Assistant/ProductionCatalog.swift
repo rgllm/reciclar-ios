@@ -653,7 +653,7 @@ extension SortingCatalog {
                 ),
                 item(
                     "volta", "embalagem com símbolo volta",
-                    aliases: ["garrafa com símbolo volta", "lata com símbolo volta", "volta"],
+                    aliases: ["garrafa com símbolo volta", "lata com símbolo volta", "volta", "garrafa com depósito", "lata com depósito", "embalagem com reembolso", "SDR"],
                     destination: "Ponto volta",
                     preparation: ["Tem de estar vazia, intacta e com o código de barras legível."],
                     exceptions: ["Se estiver danificada, deformada ou não estiver completamente vazia, ou se o código de barras ou o símbolo não estiverem visíveis, coloque no ecoponto do material. Nesse caso o depósito perde-se."],
