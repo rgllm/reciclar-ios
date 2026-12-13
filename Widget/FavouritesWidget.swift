@@ -28,12 +28,28 @@ struct FavouritesWidget: Widget {
                     Text("Guarda um ponto na app Reciclar.").font(.subheadline)
                 }
                 ForEach(entry.places.prefix(2)) { place in
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(place.name).font(.subheadline.bold()).lineLimit(1)
-                        HStack {
-                            Text(place.status)
-                            if let date = place.reading { Text(date, style: .relative) }
-                        }.font(.caption).lineLimit(1)
+                    HStack(spacing: 10) {
+                        Image(systemName: place.statusSymbol)
+                            .foregroundStyle(place.hasSpace == false ? Color.red : place.hasSpace == true ? .green : .secondary)
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Text(place.name).font(.subheadline.bold()).lineLimit(1)
+                                Spacer(minLength: 0)
+                                ForEach(Array((place.symbols ?? []).enumerated()), id: \.offset) { _, symbol in
+                                    Image(systemName: symbol).font(.caption2).foregroundStyle(.secondary)
+                                }
+                            }
+                            HStack(spacing: 6) {
+                                Text(place.status)
+                                if let date = place.reading { Text(date, style: .relative).foregroundStyle(.secondary) }
+                                Spacer(minLength: 0)
+                                if let percent = place.percentFull {
+                                    ProgressView(value: Double(percent), total: 100)
+                                        .tint(place.hasSpace == true ? .green : .red).frame(width: 46)
+                                    Text("\(percent) %").monospacedDigit().accessibilityLabel("\(percent) por cento ocupado")
+                                }
+                            }.font(.caption).lineLimit(1)
+                        }
                     }
                 }
             }

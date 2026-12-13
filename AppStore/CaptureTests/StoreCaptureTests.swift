@@ -13,13 +13,42 @@ final class StoreCaptureTests: XCTestCase {
         continueAfterFailure = false
     }
 
+    func testNavigationAndGuide() {
+        app.launchArguments = ["-AppleLanguages", "(pt-PT)", "-AppleLocale", "pt_PT"]
+        app.launch()
+        acceptSystemPrompts()
+        let list = app.buttons["Lista"]
+        XCTAssertTrue(list.waitForExistence(timeout: 20))
+        list.tap()
+        XCTAssertTrue(app.staticTexts["Nesta zona"].waitForExistence(timeout: 10))
+        app.tabBars.buttons["Favoritos"].tap()
+        XCTAssertTrue(app.navigationBars["Favoritos"].waitForExistence(timeout: 10))
+        app.tabBars.buttons["Separação"].tap()
+        let search = app.searchFields["Onde deito isto?"]
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        search.tap()
+        search.typeText("caixa de pizza")
+        let pizza = element(containing: "Caixa de pizza")
+        XCTAssertTrue(pizza.waitForExistence(timeout: 10))
+        pizza.tap()
+        let action = app.buttons["Encontrar ecoponto azul"]
+        XCTAssertTrue(action.waitForExistence(timeout: 10))
+        action.tap()
+        XCTAssertTrue(list.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Papel"].isSelected)
+        app.buttons["Limpar"].tap()
+        app.buttons["Informação"].tap()
+        XCTAssertTrue(app.navigationBars["Informação"].waitForExistence(timeout: 10))
+        app.buttons["Fechar"].tap()
+    }
+
     func testCachedFavouriteSurvivesLaunch() {
         grantLocation()
         setLocation(latitude: 41.5388, longitude: -8.6151)
         app.launchArguments = ["-StoreScreenshots", "-AppleLanguages", "(pt-PT)", "-AppleLocale", "pt_PT"]
         app.launch()
         acceptSystemPrompts()
-        XCTAssertTrue(app.buttons["Pesquisar lugar ou morada"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 15))
         app.buttons["A minha posição"].tap()
         XCTAssertTrue(waitForLoadedPins(timeout: 60))
         openFirstEcoponto()
@@ -33,12 +62,12 @@ final class StoreCaptureTests: XCTestCase {
         app.terminate()
 
         app.launch()
-        XCTAssertTrue(app.buttons["Pesquisar lugar ou morada"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 15))
         // Exercise map re-entry before opening the persisted favourite.
-        app.tabBars.buttons["Reciclagem"].tap()
+        app.tabBars.buttons["Separação"].tap()
         XCTAssertTrue(app.searchFields["Onde deito isto?"].waitForExistence(timeout: 10))
         app.tabBars.buttons["Mapa"].tap()
-        app.buttons["Favoritos"].tap()
+        app.tabBars.buttons["Favoritos"].tap()
         XCTAssertTrue(app.navigationBars["Favoritos"].waitForExistence(timeout: 10))
         let favourite = app.cells.firstMatch
         XCTAssertTrue(favourite.waitForExistence(timeout: 20))
@@ -60,7 +89,7 @@ final class StoreCaptureTests: XCTestCase {
         acceptSystemPrompts()
         overrideStatusBar()
 
-        let search = app.buttons["Pesquisar lugar ou morada"]
+        let search = app.textFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 40), "the map chrome did not appear")
         openPlace("Barcelos")
         if !waitForLoadedPins(timeout: 120) {
@@ -96,7 +125,7 @@ final class StoreCaptureTests: XCTestCase {
         capture("04-reportar")
         closeDetail()
 
-        app.tabBars.buttons["Reciclagem"].tap()
+        app.tabBars.buttons["Separação"].tap()
         let guideSearch = app.searchFields["Onde deito isto?"]
         XCTAssertTrue(guideSearch.waitForExistence(timeout: 15))
         guideSearch.tap()
@@ -104,14 +133,14 @@ final class StoreCaptureTests: XCTestCase {
         let entry = element(containing: "Frasco de verniz de vidro")
         XCTAssertTrue(entry.waitForExistence(timeout: 10))
         entry.tap()
-        XCTAssertTrue(app.buttons["Ver no mapa"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Encontrar vidrão"].waitForExistence(timeout: 10))
         dismissKeyboard()
         reveal("Fontes")
         settle(1)
         overrideStatusBar()
         capture("05-guia")
 
-        app.buttons["Ver no mapa"].tap()
+        app.buttons["Encontrar vidrão"].tap()
         XCTAssertTrue(search.waitForExistence(timeout: 15))
         _ = waitForMapContent(timeout: 40)
         let glassFilter = app.buttons.matching(
@@ -122,12 +151,13 @@ final class StoreCaptureTests: XCTestCase {
         overrideStatusBar()
         capture("06-guia-mapa")
 
-        app.tabBars.buttons["Estatísticas"].tap()
+        app.buttons["Informação"].tap()
         XCTAssertTrue(app.staticTexts["Ecopontos"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts["Total"].waitForExistence(timeout: 20))
         settle(1)
         overrideStatusBar()
         capture("07-estatisticas")
+        app.buttons["Fechar"].tap()
 
         app.tabBars.buttons["Mapa"].tap()
         clearFiltersIfNeeded()
@@ -168,7 +198,7 @@ final class StoreCaptureTests: XCTestCase {
         let close = app.buttons["Fechar"]
         XCTAssertTrue(close.waitForExistence(timeout: 5))
         close.tap()
-        XCTAssertTrue(app.buttons["Pesquisar lugar ou morada"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 10))
     }
 
     private func waitForSpacePin(timeout: TimeInterval) -> Bool {
@@ -178,24 +208,15 @@ final class StoreCaptureTests: XCTestCase {
     }
 
     private func openPlace(_ name: String) {
-        let search = app.buttons["Pesquisar lugar ou morada"]
+        let search = app.textFields.firstMatch
         if !search.waitForExistence(timeout: 10) { app.swipeDown() }
         if !search.isHittable { app.swipeDown() }
         search.tap()
-        let field = searchField()
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
-        field.tap()
-        field.typeText("\(name), Portugal")
+        search.typeText("\(name), Portugal")
         let place = searchResult(named: name)
         XCTAssertTrue(place.waitForExistence(timeout: 30), "no search result for \(name)")
         place.tap()
-        XCTAssertTrue(search.waitForExistence(timeout: 20))
-    }
-
-    private func searchField() -> XCUIElement {
-        let prompted = app.searchFields["Lugar ou morada"]
-        if prompted.waitForExistence(timeout: 3) { return prompted }
-        return app.searchFields.firstMatch
+        XCTAssertTrue(app.buttons["Lista"].waitForExistence(timeout: 20))
     }
 
     private func searchResult(named name: String) -> XCUIElement {
@@ -253,57 +274,19 @@ final class StoreCaptureTests: XCTestCase {
         }
     }
 
-    /// The space shot scrolls the bar until "Com espaço" is visible, which parks "Mais filtros" off screen.
-    private func dragFilterBar(showingStart: Bool) {
-        let bar = app.scrollViews.firstMatch
-        guard bar.waitForExistence(timeout: 2) else { return }
-        let start = bar.coordinate(withNormalizedOffset: CGVector(dx: showingStart ? 0.15 : 0.85, dy: 0.5))
-        let end = bar.coordinate(withNormalizedOffset: CGVector(dx: showingStart ? 0.95 : 0.15, dy: 0.5))
-        start.press(forDuration: 0.05, thenDragTo: end)
-    }
-
-    private func tapMoreFilters() {
-        dragFilterBar(showingStart: true)
-        dragFilterBar(showingStart: true)
-        app.buttons["Mais filtros"].tap()
-    }
-
-    /// The space chip sits past the category chips. Dragging the bar does not ask for a hit point.
     private func revealSpaceChip() {
-        dragFilterBar(showingStart: false)
+        let bar = app.scrollViews["Filtros de resíduos"]
+        if bar.waitForExistence(timeout: 3) { bar.swipeLeft() }
     }
 
     private func openFirstEcoponto() {
-        tapMoreFilters()
-        let list = app.buttons["Lista de ecopontos visíveis"]
-        if !list.waitForExistence(timeout: 8) { app.swipeUp() }
-        XCTAssertTrue(list.waitForExistence(timeout: 10))
-        list.tap()
-        XCTAssertTrue(app.navigationBars["Lista"].waitForExistence(timeout: 15))
-        XCTAssertTrue(
-            waitUntil(timeout: 20) {
-                self.listRow(containing: "Com espaço") != nil
-                    || self.listRow(containing: "Ocupação") != nil
-                    || self.app.cells.firstMatch.exists
-            },
-            "the visible list was empty"
-        )
-        let row = listRow(containing: "Com espaço")
-            ?? listRow(containing: "Ocupação")
-            ?? app.cells.firstMatch
+        app.buttons["Lista"].tap()
+        XCTAssertTrue(app.staticTexts["Nesta zona"].waitForExistence(timeout: 15))
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'place-eco:'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "the visible list was empty")
         row.tap()
+        reveal("Reportar problema")
         XCTAssertTrue(app.buttons["Reportar problema"].waitForExistence(timeout: 15))
-    }
-
-    private func listRow(containing text: String) -> XCUIElement? {
-        let predicate = NSPredicate(format: "label CONTAINS %@", text)
-        let cell = app.cells.matching(predicate).firstMatch
-        if cell.exists { return cell }
-        let button = app.collectionViews.buttons.matching(predicate).firstMatch
-        if button.exists { return button }
-        let tableButton = app.tables.buttons.matching(predicate).firstMatch
-        if tableButton.exists { return tableButton }
-        return nil
     }
 
     private func revealReportChoices() {
@@ -321,6 +304,8 @@ final class StoreCaptureTests: XCTestCase {
     }
 
     private func moveToOpenEcoponto() {
+        reveal("Sobre este ecoponto")
+        element(containing: "Sobre este ecoponto").tap()
         let predicate = NSPredicate(format: "identifier BEGINSWITH %@", "ecoponto-coordinates:")
         var coordinate = app.descendants(matching: .any).matching(predicate).firstMatch
         var swipes = 0
@@ -339,6 +324,10 @@ final class StoreCaptureTests: XCTestCase {
         }
         setLocation(latitude: latitude, longitude: longitude)
         settle(2)
+        while !app.buttons["Reportar problema"].isHittable && swipes < 10 {
+            app.swipeDown()
+            swipes += 1
+        }
     }
 
     private func clearFiltersIfNeeded() {
@@ -348,7 +337,7 @@ final class StoreCaptureTests: XCTestCase {
             clear.tap()
             return
         }
-        tapMoreFilters()
+        app.buttons["Mais filtros"].tap()
         _ = app.navigationBars["Filtros"].waitForExistence(timeout: 8)
         let sheetClear = app.buttons["Limpar filtros"]
         var attempts = 0

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct LocationDetailSheet: View {
     let location: Ecoponto
+    @State private var showDetails = false
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -13,12 +14,17 @@ struct LocationDetailSheet: View {
                     materials
                     alternatives
                     community
-                    source
+                    DisclosureGroup("Sobre este ecoponto", isExpanded: $showDetails) { source }
+                        .font(.headline)
                     CorrectionButton(place: .recycling(location))
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
                 .padding(.bottom, 28)
+            }
+            .id(location.id)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                PlaceActions(name: location.pointTitle, coordinate: location.coordinate)
             }
             .background(Color(uiColor: .systemGroupedBackground))
             .onAppear {
@@ -48,45 +54,27 @@ struct LocationDetailSheet: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(location.displayName)
-                    .font(.title.bold())
-                    .accessibilityAddTraits(.isHeader)
-                if let place = location.placeLine, place != location.displayName {
-                    Text(place)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                }
-                if let explanation = locationSpaceStatus.detailExplanation {
-                    HStack(spacing: 6) {
-                        Image(systemName: MapPalette.symbolName(for: .unknown))
-                            .accessibilityHidden(true)
-                        Text(explanation)
-                    }
-                    .font(.subheadline)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(location.pointTitle)
+                .font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            if let distance = model.distanceOrigin.map({ Geodesy.distanceInMeters(from: $0, to: location.coordinate) }) {
+                Text(Measurement(value: distance, unit: UnitLength.meters), format: .measurement(width: .abbreviated, usage: .road))
                     .foregroundStyle(.secondary)
-                    .accessibilityElement(children: .combine)
-                }
             }
-            PlaceActions(name: location.displayName, coordinate: location.coordinate)
+            if location.address != nil && location.address?.localizedCaseInsensitiveContains(location.displayName) != true {
+                Text(location.displayName).foregroundStyle(.secondary)
+            }
         }
+        .font(.subheadline)
     }
 
     private var materials: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Contentores").font(.headline)
-                Spacer()
-                Text("\(location.containers.count) contentores")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
             VStack(spacing: 0) {
                 ForEach(Array(location.containers.enumerated()), id: \.offset) { index, container in
                     if index > 0 { Divider().padding(.leading, 72) }
                     ContainerSummaryRow(container: container, now: model.now)
-                        .padding(16)
+                        .padding(.horizontal, 16).padding(.vertical, 13)
                 }
             }
             .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
@@ -100,11 +88,14 @@ struct LocationDetailSheet: View {
                let other = model.alternative(to: location, category: category.id) {
                 Button {
                     model.selectedLocationID = other.id
-                    model.chooseArea(other.coordinate)
+                    model.chooseArea(other.coordinate, widthKilometres: 0.65)
                 } label: {
                     VStack(alignment: .leading) {
                         Label("Com espaço para " + category.name.lowercased(), systemImage: "arrow.triangle.swap")
-                        Text(other.displayName).font(.subheadline)
+                        Text(other.pointTitle).font(.subheadline)
+                        let distance = Geodesy.distanceInMeters(from: location.coordinate, to: other.coordinate)
+                        Text(Measurement(value: distance, unit: UnitLength.meters), format: .measurement(width: .abbreviated, usage: .road))
+                            .font(.caption.weight(.medium))
                     }
                 }
             }
@@ -173,6 +164,8 @@ struct LocationDetailSheet: View {
                             model.selectReportIssue(kind, for: location)
                         } label: {
                             HStack {
+                                MaterialIcon(symbol: kind == .vandalised ? "wrench.and.screwdriver" : "trash",
+                                             color: selected ? MapPalette.brand : .secondary)
                                 Text(kind.portugueseLabel)
                                     .foregroundStyle(.primary)
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -219,7 +212,7 @@ struct LocationDetailSheet: View {
             }
 
             if let feedback = model.issueFeedback {
-                Text(feedback)
+                Label(feedback, systemImage: "info.circle")
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.updatesFrequently)
@@ -231,7 +224,15 @@ struct LocationDetailSheet: View {
 
     private var source: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Sobre este ecoponto", systemImage: "info.circle").font(.headline)
+            ForEach(location.containers) { container in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(WasteCategoryPresentation.title(for: container.category)).bold()
+                    if let volume = container.volumeLitres { Text("\(volume) litros") }
+                    if let collected = container.lastCollectionAt, collected <= model.now {
+                        Text("Última recolha " + PortugueseRelativeTime.phrase(from: collected, now: model.now))
+                    }
+                }.font(.subheadline)
+            }
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(Set(location.containers.compactMap(\.typeDescription)).sorted(), id: \.self) { type in
                     Text(type)
@@ -251,9 +252,6 @@ struct LocationDetailSheet: View {
         }
     }
 
-    private var locationSpaceStatus: LocationSpaceStatus {
-        model.filter.spaceStatus(of: location)
-    }
 
     /// POSIX coordinates for the store-capture test. The visible text stays in pt-PT.
     private var coordinateToken: String {
@@ -269,94 +267,45 @@ struct LocationDetailSheet: View {
 private struct ContainerSummaryRow: View {
     let container: Container
     let now: Date
-    @ScaledMetric private var iconSize = 42.0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: WasteCategoryPresentation.symbol(for: container.category))
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(WasteCategoryPresentation.color(for: container))
-                .frame(width: iconSize, height: iconSize)
-                .background(
-                    WasteCategoryPresentation.color(for: container).opacity(0.12),
-                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                )
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 5) {
-                Text(WasteCategoryPresentation.title(for: container.category))
-                    .font(.headline)
-                spaceLine
-                if let recordedAt = container.fillReading?.recordedAt {
-                    Text("Leitura \(PortugueseRelativeTime.phrase(from: recordedAt, now: now))")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                } else if RecyclingStream.classifying(name: container.category.name) == .packaging {
-                    Text("Plástico, metal e pacotes de bebidas")
-                        .font(.subheadline).foregroundStyle(.secondary)
+        let color = WasteCategoryPresentation.color(for: container)
+        let space = FillReadingPolicy.status(of: container.fillReading)
+        HStack(alignment: .top, spacing: 12) {
+            MaterialIcon(symbol: WasteCategoryPresentation.symbol(for: container.category), color: color)
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(WasteCategoryPresentation.title(for: container.category)).font(.headline)
+                    Spacer()
+                    if let reading = container.fillReading {
+                        Text("\(reading.percentFull) %")
+                            .font(.subheadline.bold()).monospacedDigit()
+                            .accessibilityLabel("\(reading.percentFull) por cento ocupado")
+                    }
                 }
-                if let volume = container.volumeLitres {
-                    Text("\(volume.formatted(.number.locale(Locale(identifier: "pt_PT")))) litros")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                }
-                if let collected = container.lastCollectionAt, collected <= now {
-                    Text("Última recolha \(PortugueseRelativeTime.phrase(from: collected, now: now))")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .foregroundStyle(.primary)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityText)
-    }
-
-    private var spaceStatus: LocationSpaceStatus {
-        FillReadingPolicy.status(of: container.fillReading)
-    }
-
-    @ViewBuilder
-    private var spaceLine: some View {
-        switch spaceStatus.availability {
-        case .available, .noSpace:
-            if let percent = spaceStatus.percentFull {
-                HStack(spacing: 6) {
-                    Image(systemName: MapPalette.symbolName(for: spaceStatus.availability))
-                        .foregroundStyle(MapPalette.color(for: spaceStatus.availability))
+                if let reading = container.fillReading {
+                    ProgressView(value: Double(reading.percentFull), total: 100)
+                        .tint(color)
+                        .animation(reduceMotion ? nil : .easeOut, value: reading.percentFull)
                         .accessibilityHidden(true)
-                    Text("\(spaceStatus.portugueseLabel) · \(percent) % ocupado")
-                        .foregroundStyle(.primary)
                 }
-                .font(.subheadline)
+                HStack(spacing: 5) {
+                    Image(systemName: MapPalette.symbolName(for: space.availability))
+                        .foregroundStyle(MapPalette.color(for: space.availability))
+                    Text(space.detailExplanation ?? space.portugueseLabel)
+                    if let date = container.fillReading?.recordedAt {
+                        let old = now.timeIntervalSince(date) >= 86400
+                        Text("· " + PortugueseRelativeTime.phrase(from: date, now: now))
+                            .foregroundStyle(.secondary)
+                        if old {
+                            Image(systemName: "clock.badge.exclamationmark")
+                                .foregroundStyle(.orange).accessibilityLabel("Leitura antiga")
+                        }
+                    }
+                }.font(.caption)
             }
-        case .unknown:
-            if let explanation = spaceStatus.detailExplanation {
-                HStack(spacing: 6) {
-                    Image(systemName: MapPalette.symbolName(for: .unknown))
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
-                    Text(explanation)
-                        .foregroundStyle(.secondary)
-                }
-                .font(.subheadline)
-            }
         }
-    }
-
-    private var accessibilityText: String {
-        var parts = [WasteCategoryPresentation.title(for: container.category), spaceStatus.accessibilityLabel]
-        if let explanation = spaceStatus.detailExplanation {
-            parts.append(explanation)
-        }
-        if let recordedAt = container.fillReading?.recordedAt {
-            parts.append("Leitura \(PortugueseRelativeTime.phrase(from: recordedAt, now: now))")
-        }
-        if let volume = container.volumeLitres {
-            let litres = volume.formatted(.number.locale(Locale(identifier: "pt_PT")))
-            parts.append("\(litres) litros")
-        }
-        if let collected = container.lastCollectionAt, collected <= now {
-            parts.append("Última recolha \(PortugueseRelativeTime.phrase(from: collected, now: now))")
-        }
-        return parts.joined(separator: ". ")
+        .accessibilityElement(children: .combine)
     }
 }

@@ -15,6 +15,7 @@ struct EcopontoMapView: UIViewRepresentable {
     var reduceMotion: Bool
     var onUserInteraction: () -> Void
     var attributionBottomInset: CGFloat
+    var favourites: Set<String>
 
     func makeCoordinator() -> Coordinator {
         Coordinator(parent: self)
@@ -24,7 +25,7 @@ struct EcopontoMapView: UIViewRepresentable {
         let map = MKMapView(frame: .zero)
         map.delegate = context.coordinator
         let configuration = MKStandardMapConfiguration()
-        configuration.pointOfInterestFilter = .includingAll
+        configuration.pointOfInterestFilter = .excludingAll
         map.preferredConfiguration = configuration
         map.showsCompass = false
         map.showsUserLocation = showsUserLocation
@@ -62,6 +63,7 @@ struct EcopontoMapView: UIViewRepresentable {
         context.coordinator.syncVisibleAnnotations(on: map)
         context.coordinator.syncReturnPoints(returnPoints, on: map)
         syncSelection(on: map)
+        context.coordinator.updateEmphasis(on: map)
     }
 
     private func syncSelection(on map: MKMapView) {
@@ -208,6 +210,39 @@ struct EcopontoMapView: UIViewRepresentable {
             }
         }
 
+        private var lastSelection: String?
+        private var lastSaved: Set<String> = []
+
+        func updateEmphasis(on map: MKMapView) {
+            let selected = parent.selectedID ?? parent.selectedReturnPoint?.id
+            guard lastSelection != selected || lastSaved != parent.favourites else { return }
+            lastSelection = selected
+            lastSaved = parent.favourites
+            for annotation in map.annotations {
+                if let view = map.view(for: annotation) { decorate(view) }
+            }
+        }
+
+        private func decorate(_ view: MKAnnotationView) {
+            guard let id = (view.annotation as? EcopontoAnnotation)?.ecoponto.id
+                    ?? (view.annotation as? ReturnPointAnnotation)?.point.id else { return }
+            view.decorate(saved: lastSaved.contains(id), selected: id == lastSelection,
+                          dim: lastSelection != nil && lastSelection != id, animated: !parent.reduceMotion)
+        }
+
+        func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView]) {
+            for view in views {
+                decorate(view)
+                if !parent.reduceMotion, view is EcopontoClusterView || view is ReturnPointClusterView {
+                    let fade = CABasicAnimation(keyPath: "opacity")
+                    fade.fromValue = 0
+                    fade.toValue = 1
+                    fade.duration = 0.18
+                    view.layer.add(fade, forKey: "appear")
+                }
+            }
+        }
+
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             if annotation is MKUserLocation { return nil }
             if let cluster = annotation as? MKClusterAnnotation, cluster.memberAnnotations.first is ReturnPointAnnotation {
@@ -270,7 +305,7 @@ struct EcopontoMapView: UIViewRepresentable {
         }
 
         func mapView(_ mapView: MKMapView, didDeselect view: MKAnnotationView) {
-            if view.annotation is EcopontoAnnotation {
+            if let pin = view.annotation as? EcopontoAnnotation, parent.selectedID == pin.ecoponto.id {
                 parent.selectedID = nil
             } else if let pin = view.annotation as? ReturnPointAnnotation, parent.selectedReturnPoint?.id == pin.point.id {
                 parent.selectedReturnPoint = nil
@@ -330,207 +365,54 @@ final class EcopontoAnnotation: NSObject, MKAnnotation {
 
 final class EcopontoMarkerView: MKAnnotationView {
     static let reuseID = "ecoponto-marker"
-    private let captionLabel = UILabel()
-    private let captionContainer = UIView()
-    private let symbolView = UIImageView()
-    private let pinView = UIView()
-    private let countLabel = UILabel()
-    private let statusRing = CAShapeLayer()
-    private var lastLocation: Ecoponto?
-    private var lastStatus: LocationSpaceStatus?
-    private var appliedFilter = LocationFilter()
-    private let pinSize: CGFloat = 34
+    private let glyph = UIImageView()
+    private let status = UIImageView()
 
     override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
         clusteringIdentifier = "ecoponto"
         collisionMode = .circle
         displayPriority = .defaultHigh
-        canShowCallout = false
         isAccessibilityElement = true
         accessibilityTraits = [.button]
-        build()
-        registerForTraitChanges(
-            [UITraitPreferredContentSizeCategory.self, UITraitUserInterfaceStyle.self, UITraitDisplayScale.self]
-        ) { (view: Self, _) in
-            view.handleTraitChange()
-        }
+        bounds = CGRect(x: 0, y: 0, width: 32, height: 32)
+        centerOffset = CGPoint(x: 0, y: -16)
+        layer.cornerRadius = 16
+        layer.borderWidth = 2
+        layer.borderColor = UIColor.white.cgColor
+        layer.shadowOpacity = 0.2
+        layer.shadowRadius = 3
+        layer.shadowOffset = CGSize(width: 0, height: 2)
+        glyph.frame = bounds
+        glyph.contentMode = .center
+        glyph.tintColor = .white
+        status.frame = CGRect(x: 19, y: 19, width: 16, height: 16)
+        status.layer.cornerRadius = 8
+        status.backgroundColor = .white
+        addSubview(glyph)
+        addSubview(status)
     }
 
-    required init?(coder: NSCoder) {
-        nil
-    }
-
-    override var annotation: MKAnnotation? {
-        didSet { clusteringIdentifier = "ecoponto" }
-    }
-
-    override func prepareForDisplay() {
-        super.prepareForDisplay()
-        if let pin = annotation as? EcopontoAnnotation {
-            apply(location: pin.ecoponto, filter: appliedFilter)
-        }
-    }
+    required init?(coder: NSCoder) { nil }
 
     func apply(location: Ecoponto, filter: LocationFilter) {
-        appliedFilter = filter
-        let status = MapPinPresentation.status(for: location, filter: filter)
-        guard lastLocation != location || lastStatus != status else { return }
-        lastLocation = location
-        lastStatus = status
-        countLabel.text = "\(MapPinPresentation.containerCount(for: location))"
-        captionContainer.isHidden = !status.showsMapCaption
-        if status.showsMapCaption {
-            captionLabel.text = status.portugueseLabel
+        let space = MapPinPresentation.status(for: location, filter: filter)
+        let symbol: String
+        switch space.availability {
+        case .available: symbol = "checkmark"
+        case .noSpace: symbol = "xmark"
+        case .unknown: symbol = "questionmark"
         }
-        accessibilityLabel = MapPinPresentation.accessibilityLabel(for: location, status: status)
-        accessibilityValue = nil
-        refreshSymbol()
-        layoutChrome()
-    }
-
-    override func setSelected(_ selected: Bool, animated: Bool) {
-        super.setSelected(selected, animated: animated)
-        let transform = selected ? CGAffineTransform(scaleX: 1.12, y: 1.12) : .identity
-        if animated, !UIAccessibility.isReduceMotionEnabled {
-            UIView.animate(withDuration: 0.18) {
-                self.pinView.transform = transform
-            }
-        } else {
-            pinView.transform = transform
-        }
-    }
-
-    private func build() {
-        captionContainer.backgroundColor = .secondarySystemGroupedBackground
-        captionContainer.layer.cornerRadius = 6
-        captionContainer.layer.borderWidth = 1 / max(traitCollection.displayScale, 1)
-        captionContainer.layer.borderColor = UIColor.separator.cgColor
-        captionContainer.layer.shadowColor = UIColor.black.cgColor
-        captionContainer.layer.shadowOpacity = 0.12
-        captionContainer.layer.shadowRadius = 3
-        captionContainer.layer.shadowOffset = CGSize(width: 0, height: 1)
-
-        captionLabel.font = Self.captionFont
-        captionLabel.adjustsFontForContentSizeCategory = true
-        captionLabel.textColor = .label
-        captionLabel.textAlignment = .center
-        captionLabel.isAccessibilityElement = false
-
-        symbolView.contentMode = .scaleAspectFit
-        symbolView.tintColor = .label
-        symbolView.isAccessibilityElement = false
-
-        pinView.backgroundColor = MapPalette.pinUIColor
-        pinView.layer.cornerRadius = pinSize / 2
-        pinView.layer.borderWidth = 2
-        pinView.layer.borderColor = UIColor.systemBackground.cgColor
-        pinView.layer.shadowColor = UIColor.black.cgColor
-        pinView.layer.shadowOpacity = 0.22
-        pinView.layer.shadowRadius = 4
-        pinView.layer.shadowOffset = CGSize(width: 0, height: 2)
-        statusRing.fillColor = UIColor.clear.cgColor
-        statusRing.lineWidth = 2
-        statusRing.lineDashPattern = [NSNumber(value: 3), NSNumber(value: 2)]
-        statusRing.isHidden = true
-        pinView.layer.addSublayer(statusRing)
-
-        countLabel.font = Self.countFont
-        countLabel.adjustsFontForContentSizeCategory = true
-        countLabel.textColor = .white
-        countLabel.textAlignment = .center
-        countLabel.adjustsFontSizeToFitWidth = true
-        countLabel.minimumScaleFactor = 0.7
-        countLabel.isAccessibilityElement = false
-
-        addSubview(captionContainer)
-        captionContainer.addSubview(symbolView)
-        captionContainer.addSubview(captionLabel)
-        addSubview(pinView)
-        pinView.addSubview(countLabel)
-    }
-
-    private func handleTraitChange() {
-        captionLabel.font = Self.captionFont
-        countLabel.font = Self.countFont
-        captionContainer.layer.borderWidth = 1 / max(traitCollection.displayScale, 1)
-        pinView.layer.borderColor = UIColor.systemBackground.cgColor
-        refreshSymbol()
-        layoutChrome()
-    }
-
-    private func refreshSymbol() {
-        guard let status = lastStatus else { return }
-        let configuration = UIImage.SymbolConfiguration(pointSize: max(10, captionLabel.font.pointSize), weight: .bold)
-        symbolView.image = UIImage(systemName: MapPalette.symbolName(for: status.availability), withConfiguration: configuration)
-        symbolView.tintColor = .label
-        pinView.backgroundColor = MapPalette.pinUIColor(for: status.availability)
-    }
-
-    private static var captionFont: UIFont {
-        UIFontMetrics(forTextStyle: .caption1).scaledFont(
-            for: .systemFont(ofSize: 11, weight: .semibold),
-            maximumPointSize: 16
-        )
-    }
-
-    private static var countFont: UIFont {
-        UIFontMetrics(forTextStyle: .headline).scaledFont(
-            for: .systemFont(ofSize: 15, weight: .bold),
-            maximumPointSize: 20
-        )
-    }
-
-    private var resolvedCaptionHeight: CGFloat {
-        ceil(captionLabel.font.lineHeight) + 8
-    }
-
-    private func layoutChrome() {
-        captionLabel.sizeToFit()
-        let symbolSide = ceil(captionLabel.font.lineHeight)
-        let captionWidth = max(6 + symbolSide + 4 + captionLabel.bounds.width + 6, 36)
-        let captionHeight = resolvedCaptionHeight
-        let width = max(captionWidth, pinSize)
-        let height = captionContainer.isHidden ? pinSize : pinSize + 4 + captionHeight
-        bounds = CGRect(x: 0, y: 0, width: width, height: height)
-        centerOffset = CGPoint(x: 0, y: -height / 2)
-
-        let availability = lastStatus?.availability
-        let isUnknown = availability == .unknown
-        let isNoSpace = availability == .noSpace
-        pinView.layer.cornerRadius = isNoSpace ? 8 : pinSize / 2
-        pinView.layer.borderWidth = isUnknown ? 0 : 2
-
-        if captionContainer.isHidden {
-            captionContainer.frame = .zero
-            pinView.frame = CGRect(x: (width - pinSize) / 2, y: 0, width: pinSize, height: pinSize)
-        } else {
-            captionContainer.frame = CGRect(
-                x: (width - captionWidth) / 2,
-                y: 0,
-                width: captionWidth,
-                height: captionHeight
-            )
-            symbolView.frame = CGRect(
-                x: 6,
-                y: (captionHeight - symbolSide) / 2,
-                width: symbolSide,
-                height: symbolSide
-            )
-            captionLabel.frame = CGRect(
-                x: 6 + symbolSide + 4,
-                y: 0,
-                width: captionLabel.bounds.width,
-                height: captionHeight
-            )
-            pinView.frame = CGRect(x: (width - pinSize) / 2, y: captionHeight + 4, width: pinSize, height: pinSize)
-        }
-        countLabel.frame = pinView.bounds
-        let ringRect = pinView.bounds.insetBy(dx: 1.5, dy: 1.5)
-        statusRing.frame = pinView.bounds
-        statusRing.path = UIBezierPath(ovalIn: ringRect).cgPath
-        statusRing.strokeColor = UIColor.systemBackground.cgColor
-        statusRing.isHidden = !isUnknown
+        let material: String?
+        if filter.requiredTokens.count == 1, case .stream(let stream) = filter.requiredTokens.first {
+            material = WasteCategoryPresentation.symbol(for: stream)
+        } else { material = nil }
+        glyph.image = UIImage(systemName: material ?? symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .bold))
+        status.isHidden = material == nil
+        status.image = UIImage(systemName: MapPalette.symbolName(for: space.availability))
+        backgroundColor = MapPalette.pinUIColor(for: space.availability)
+        status.tintColor = backgroundColor
+        accessibilityLabel = MapPinPresentation.accessibilityLabel(for: location, status: space)
     }
 }
 
@@ -600,29 +482,28 @@ final class EcopontoClusterView: MKAnnotationView {
     }
 }
 
-@MainActor
-enum WasteStreamSymbol {
-    static func image(for stream: RecyclingStream?) -> UIImage {
-        let configuration = UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
-        return UIImage(systemName: symbolName(for: stream), withConfiguration: configuration)
-            ?? UIImage(systemName: "arrow.3.trianglepath", withConfiguration: configuration)!
-    }
-
-    static func color(for stream: RecyclingStream?) -> UIColor {
-        switch stream {
-        case .glass: .systemGreen
-        case .paper: .systemBlue
-        case .packaging: .systemOrange
-        case nil: .secondaryLabel
+private extension MKAnnotationView {
+    func decorate(saved: Bool, selected: Bool, dim: Bool, animated: Bool) {
+        let tag = 1601
+        if saved, viewWithTag(tag) == nil {
+            let star = UIImageView(image: UIImage(systemName: "star.fill"))
+            star.tag = tag
+            star.tintColor = .systemOrange
+            star.backgroundColor = .systemBackground
+            star.layer.cornerRadius = 9
+            star.contentMode = .center
+            star.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 11)
+            star.frame = CGRect(x: -5, y: -5, width: 18, height: 18)
+            addSubview(star)
         }
-    }
-
-    private static func symbolName(for stream: RecyclingStream?) -> String {
-        switch stream {
-        case .glass: "wineglass"
-        case .paper: "newspaper.fill"
-        case .packaging: "shippingbox.fill"
-        case nil: "arrow.3.trianglepath"
+        if !saved { viewWithTag(tag)?.removeFromSuperview() }
+        accessibilityValue = saved ? "Favorito" : nil
+        let scale = selected ? 1.22 : 1.0
+        let opacity: CGFloat = dim ? 0.52 : 1
+        guard alpha != opacity || transform.a != scale else { return }
+        UIView.animate(withDuration: animated ? 0.22 : 0, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+            self.transform = CGAffineTransform(scaleX: scale, y: scale)
+            self.alpha = opacity
         }
     }
 }

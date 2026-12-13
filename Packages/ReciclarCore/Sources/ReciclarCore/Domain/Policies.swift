@@ -31,11 +31,6 @@ public struct LocationSpaceStatus: Equatable, Sendable {
         }
     }
 
-    /// Unknown occupancy stays off the map. The dashed pin is the signal; the phrase is for the detail sheet.
-    public var showsMapCaption: Bool {
-        availability != .unknown
-    }
-
     /// Shown when the user opens a location or container that has no reading.
     public var detailExplanation: String? {
         availability == .unknown ? Self.missingReadingExplanation : nil
@@ -208,6 +203,17 @@ public struct LocationFilter: Equatable, Sendable {
 
     /// Space for the streams the filter asks for. With no stream selected, any container can qualify.
     /// A required stream without a reading stays unknown and is never reported as available.
+    public func readingDate(at location: Ecoponto) -> Date? {
+        guard let percent = spaceStatus(of: location).percentFull else { return nil }
+        return location.containers.compactMap { container -> Date? in
+            guard let reading = container.fillReading, reading.percentFull == percent else { return nil }
+            guard requiredCategories.isEmpty && requiredTokens.isEmpty ||
+                    requiredCategories.contains(container.category.id) ||
+                    requiredTokens.contains(where: { tokenMatches($0, container: container) }) else { return nil }
+            return reading.recordedAt
+        }.max()
+    }
+
     public func spaceStatus(of location: Ecoponto) -> LocationSpaceStatus {
         if requiredCategories.isEmpty && requiredTokens.isEmpty {
             return FillReadingPolicy.status(of: location.containers.map(\.fillReading))

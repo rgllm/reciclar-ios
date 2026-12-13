@@ -7,7 +7,7 @@ import SwiftUI
 enum AppTab: Hashable {
     case map
     case sorting
-    case stats
+    case favourites
 }
 
 @MainActor
@@ -67,7 +67,10 @@ final class AppModel {
     var visibleReturns: [ReturnPoint] {
         filteredReturns.filter { viewportBounds.contains($0.coordinate) }
     }
+    var filtersActive: Bool { filter.isActive || returnsOnly || returnKind != nil || openNow }
+
     var filteredReturns: [ReturnPoint] {
+        guard !filter.isActive else { return [] }
         let time = openNow ? now : nil
         return returnPoints.filter { point in
             guard returnKind == nil || point.kind == returnKind else { return false }
@@ -104,8 +107,6 @@ final class AppModel {
     var favouriteIDs: [String] = []
     var status: RepositoryStatus = .idle
     var lastRefreshError: String?
-    var isShowingFavourites = false
-    var isShowingList = false
     var mapRegion = MKCoordinateRegion.mainlandPortugal {
         didSet { if cacheReady { viewportChanged() } }
     }
@@ -170,12 +171,7 @@ final class AppModel {
     var visibleListLocations: [Ecoponto] {
         guard !returnsOnly else { return [] }
         let bounds = viewportBounds
-        return MapPresentationPolicy.listLocations(
-            from: spatialIndex.locations(in: bounds),
-            in: bounds,
-            filter: filter,
-            limit: .max
-        )
+        return MapPresentationPolicy.listLocations(from: spatialIndex.locations(in: bounds), in: bounds, filter: filter, limit: .max)
     }
 
     var selectedLocation: Ecoponto? {
@@ -189,7 +185,7 @@ final class AppModel {
         if !needsZoom && (returnsOnly || !visibleReturns.isEmpty) { return nil }
         switch MapLoadPresentationPolicy.presentation(
             needsZoom: needsZoom,
-            visibleLocationCount: visibleListLocations.count,
+            visibleLocationCount: needsZoom ? 0 : visibleListLocations.count,
             isLoading: status == .loading || status == .refreshing,
             refreshFailed: lastRefreshError != nil,
             areaLoaded: areaComplete,

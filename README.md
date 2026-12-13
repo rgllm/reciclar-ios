@@ -8,9 +8,9 @@ Repositório: [rgllm/reciclar-ios](https://github.com/rgllm/reciclar-ios)
 
 ## Separadores
 
-- **Mapa** — mapa e lista por distância, pesquisa de lojas na zona, filtros por material e tipo de devolução, favoritos, partilha e direções
-- **Separação** — guia para vidro, papel e cartão, e mistura de embalagens
-- **Estatísticas** — totais publicados pela API
+- **Mapa** - pesquisa, filtros e lista por distância ou disponibilidade. Em Informação, consulta a cobertura e as estatísticas da rede.
+- **Separação** - guia por material com pesquisas recentes, itens guardados e ligação ao mapa.
+- **Favoritos** - pontos guardados, locais vistos recentemente, lembretes semanais e avisos por material.
 
 ## Desenvolvimento
 
@@ -38,7 +38,7 @@ O atalho “Procurar pontos de reciclagem” abre os favoritos, a camada de devo
 
 ## Lembretes e sugestões
 
-Em Favoritos, o sino permite agendar um lembrete semanal ou ativar avisos por ecoponto. O iOS decide quando executar a atualização em segundo plano. Só uma nova leitura do mesmo contentor que passe de pelo menos 90 % para menos de 90 % origina um aviso. As sugestões de correção abrem um email editável. As pesquisas recentes e os itens guardados do guia ficam no aparelho.
+Em Favoritos, Lembretes e avisos permite agendar um lembrete semanal ou ativar avisos por ecoponto. O iOS decide quando executar a atualização em segundo plano. Só uma nova leitura do mesmo contentor que passe de pelo menos 90 % para menos de 90 % origina um aviso. As sugestões de correção abrem um email editável. As pesquisas recentes e os itens guardados do guia ficam no aparelho.
 
 O filtro “Aberto agora” usa os horários semanais publicados e exclui horários ausentes ou não reconhecidos. Não prevê alterações em feriados.
 

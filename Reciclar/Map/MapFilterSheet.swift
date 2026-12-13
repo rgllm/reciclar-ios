@@ -4,9 +4,6 @@ import SwiftUI
 struct MapFilterSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    var onShowList: () -> Void
-    var onShowFavourites: () -> Void
-
     var body: some View {
         @Bindable var model = model
         NavigationStack {
@@ -38,7 +35,7 @@ struct MapFilterSheet: View {
                 }
 
                 Section {
-                    Text("Com várias categorias escolhidas, só aparecem locais que aceitam todas. ")
+                    Text("Os filtros de material e de espaço mostram apenas ecopontos. Com vários materiais, o local tem de aceitar todos.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -55,7 +52,7 @@ struct MapFilterSheet: View {
                                 Spacer()
                                 if selected {
                                     Image(systemName: "checkmark")
-                                        .foregroundStyle(MapPalette.pin)
+                                        .foregroundStyle(MapPalette.brand)
                                         .accessibilityHidden(true)
                                 }
                             }
@@ -89,20 +86,9 @@ struct MapFilterSheet: View {
                     .accessibilityHint("Atualiza os ecopontos, os pontos de devolução e as observações guardados na app.")
                 }
 
-                Section {
-                    Button("Lista de pontos visíveis", systemImage: "list.bullet") {
-                        dismiss()
-                        onShowList()
-                    }
-                    Button("Favoritos", systemImage: "star") {
-                        dismiss()
-                        onShowFavourites()
-                    }
-                }
-
                 Section { CorrectionButton(place: nil) }
 
-                if model.filter.isActive || model.returnsOnly || model.returnKind != nil || model.openNow {
+                if model.filtersActive {
                     Section {
                         Button("Limpar filtros", systemImage: "xmark.circle") {
                             model.resetFilters()
@@ -118,7 +104,7 @@ struct MapFilterSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
 }

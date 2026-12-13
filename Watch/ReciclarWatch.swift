@@ -51,9 +51,11 @@ struct ReciclarWatch: App {
                 } label: {
                     VStack(alignment: .leading) {
                         Text(place.name).font(.headline)
-                        Text(place.status).font(.caption)
+                        Label(place.status, systemImage: place.statusSymbol)
+                            .font(.body.bold())
+                            .foregroundStyle(place.hasSpace == false ? Color.red : place.hasSpace == true ? .green : .primary)
                         if let date = place.reading { Text(date, style: .relative).font(.caption2) }
-                        Label("Direções", systemImage: "figure.walk").font(.caption).foregroundStyle(.green)
+                        Label("Ir a pé", systemImage: "figure.walk").font(.callout.bold()).foregroundStyle(.cyan)
                     }
                 }
             }

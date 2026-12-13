@@ -72,14 +72,23 @@ public struct ReturnPointTile: Sendable {
 }
 
 extension ReturnPoint {
+    public enum Schedule: Equatable, Sendable {
+        case open(until: String)
+        case closed
+    }
+
     public func isOpen(at date: Date) -> Bool? {
+        schedule(at: date).map { $0 != .closed }
+    }
+
+    public func schedule(at date: Date) -> Schedule? {
         guard let openingHours else { return nil }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: coordinate.longitude < -20 ? "Atlantic/Azores" : "Europe/Lisbon")!
         let today = (calendar.component(.weekday, from: date) + 5) % 7
         let now = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
         let days = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
-        var open = false
+        var result = Schedule.closed
         for line in openingHours.components(separatedBy: "|") {
             guard let match = line.wholeMatch(of: /\s*(\p{L}+)(?:-(\p{L}+))?:\s*([0-9]{2}):([0-9]{2})\s*-\s*([0-9]{2}):([0-9]{2})\s*/),
                   let first = days.firstIndex(of: String(match.1)),
@@ -90,8 +99,10 @@ extension ReturnPoint {
             let start = h1 * 60 + m1
             let end = h2 * 60 + m2
             guard start < end else { return nil }
-            if (first...last).contains(today), (start..<end).contains(now) { open = true }
+            if (first...last).contains(today), (start..<end).contains(now) {
+                result = .open(until: String(match.5) + ":" + String(match.6))
+            }
         }
-        return open
+        return result
     }
 }
